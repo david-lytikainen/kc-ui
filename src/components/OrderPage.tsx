@@ -188,17 +188,6 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
     }
   };
 
-  const handleDecline = async () => {
-    try {
-      clearFeedback();
-      const nextOrder = viewerIsAdmin ? await orderApi.declineAdmin(token, orderNumber) : await orderApi.decline(orderNumber);
-      applyOrder(nextOrder);
-      setMessage("Order declined.");
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Unable to decline order.");
-    }
-  };
-
   const handleCreateCheckout = async () => {
     try {
       clearFeedback();
@@ -298,8 +287,8 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
         {!isGalleryOrder && !isGalleryInquiry ? <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.5 }}>{order.instructions}</p> : null}
         <p style={{ margin: 0 }}>{isGalleryOrder || isGalleryInquiry ? "Amount" : "Quote"}: {formatCurrency(order.quoteAmountCents)}</p>
         {order.appliedReviewDiscountCents > 0 ? <p style={{ margin: 0, color: "var(--success)" }}>Review discount: -{formatCurrency(order.appliedReviewDiscountCents)}</p> : null}
-        {order.payableAmountCents !== null ? <p style={{ margin: 0, fontWeight: 700 }}>{order.paymentPending || order.status === "accepted" || order.status === "in_progress" || order.status === "shipped" || order.status === "delivered" ? "Paid total" : "Total due"}: {formatCurrency(order.payableAmountCents)}</p> : null}
-        {!viewerIsAdmin && (order.status === "quoted" || isGalleryInquiry) ? <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.95rem" }}>Enter a 10% review reward code in Stripe Checkout when you have one.</p> : null}
+        {order.payableAmountCents !== null ? <p style={{ margin: 0, fontWeight: 700 }}>{order.paymentPending || order.status === "In Progress" || order.status === "Shipped" || order.status === "Delivered" || order.status === "accepted" || order.status === "in_progress" || order.status === "shipped" || order.status === "delivered" ? "Paid total" : "Total due"}: {formatCurrency(order.payableAmountCents)}</p> : null}
+        {!viewerIsAdmin && (order.status === "Payment" || order.status === "quoted" || isGalleryInquiry) ? <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.95rem" }}>Enter a 10% review reward code in Stripe Checkout when you have one.</p> : null}
         {(isGalleryOrder || isGalleryInquiry) && order.galleryImageUrl ? <img className="gallery-cover" src={order.galleryImageUrl} alt={order.categoryName} style={{ maxWidth: 420 }} /> : null}
         {order.files.length ? (
           <div style={{ display: "grid", gap: 8 }}>
@@ -321,18 +310,17 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
         {order.customerConfirmedAt ? <p style={{ margin: 0, color: "var(--success)" }}>Customer confirmed receipt on {new Date(order.customerConfirmedAt).toLocaleString()}.</p> : null}
       </div>
 
-      {!viewerIsAdmin && !isGalleryOrder && !isGalleryInquiry && order.status === "quoted" ? (
+      {!viewerIsAdmin && !isGalleryOrder && !isGalleryInquiry && (order.status === "Payment" || order.status === "quoted") ? (
         <div className="d-flex flex-wrap gap-2">
-          <button className="btn btn-outline-danger" type="button" onClick={() => void handleDecline()}>Decline quote</button>
-          <button className="btn btn-primary" type="button" onClick={() => void handleCreateCheckout()}>Pay quote</button>
+          <button className="btn btn-primary" type="button" onClick={() => void handleCreateCheckout()}>Pay Now</button>
         </div>
       ) : null}
       {!viewerIsAdmin && isGalleryInquiry && order.quoteAmountCents !== null ? (
         <div className="d-flex flex-wrap gap-2">
-          <button className="btn btn-primary" type="button" onClick={() => void handleCreateCheckout()}>Buy artwork</button>
+          <button className="btn btn-primary" type="button" onClick={() => void handleCreateCheckout()}>Pay Now</button>
         </div>
       ) : null}
-      {!viewerIsAdmin && !isGalleryInquiry && order.status === "delivered" && !order.customerConfirmedAt ? (
+      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") && !order.customerConfirmedAt ? (
         <div className="card p-3 d-grid gap-3">
           <p className="fw-bold mb-0">Did you receive this order?</p>
           {isConfirmingReceived ? (
@@ -349,18 +337,15 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
       {viewerIsAdmin ? (
         <div style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)", boxShadow: "0 10px 30px rgba(31, 51, 40, 0.08)" }}>
           <p style={{ margin: 0, color: "var(--text-dark)", fontFamily: "var(--serif)", fontWeight: 700 }}>Admin controls</p>
-          {!isGalleryOrder && !isGalleryInquiry ? (
+          {!isGalleryOrder && !isGalleryInquiry && (order.status === "Submitted" || order.status === "submitted") ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
               <input value={quoteAmount} onChange={(event) => setQuoteAmount(event.target.value)} placeholder="Quote amount" style={{ flex: "1 1 180px", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "rgba(255, 253, 248, 0.94)", color: "var(--text-dark)", fontSize: "1rem" }} />
               <button type="button" onClick={() => void handleQuote()} style={{ border: "1px solid var(--leaf-800)", borderRadius: 8, padding: "14px 16px", background: "var(--leaf-800)", color: "var(--text-light)", fontWeight: 800, boxShadow: "0 12px 28px rgba(31, 51, 40, 0.18)" }}>Save quote</button>
-              <button type="button" onClick={() => void handleDecline()} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "14px 16px", background: "rgba(255, 253, 248, 0.82)", color: "var(--danger)", fontWeight: 800 }}>Decline order</button>
-              {order.status !== "accepted" ? <button type="button" onClick={() => void handleStatusUpdate("accepted")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "14px 16px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark accepted</button> : null}
             </div>
           ) : null}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-            <button type="button" onClick={() => void handleStatusUpdate("in_progress")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark in progress</button>
-            <button type="button" onClick={() => void handleStatusUpdate("shipped")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark shipped</button>
-            <button type="button" onClick={() => void handleStatusUpdate("delivered")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark delivered</button>
+            {order.status === "In Progress" || order.status === "in_progress" ? <button type="button" onClick={() => void handleStatusUpdate("Shipped")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark shipped</button> : null}
+            {order.status === "Shipped" || order.status === "shipped" ? <button type="button" onClick={() => void handleStatusUpdate("Delivered")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark delivered</button> : null}
           </div>
         </div>
       ) : null}
@@ -398,7 +383,7 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
         </form>
       </section> : null}
 
-      {!viewerIsAdmin && !isGalleryInquiry && order.status === "delivered" ? (
+      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
         <section style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)", boxShadow: "0 10px 30px rgba(31, 51, 40, 0.08)" }}>
           <p style={{ margin: 0, color: "var(--text-dark)", fontFamily: "var(--serif)", fontWeight: 700 }}>Leave a review</p>
           {order.review ? (
