@@ -236,13 +236,13 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
 
   const saveOrder = async (orderedItems: GalleryItem[]) => {
     try {
-      setGalleryError("");
-      setGalleryMessage("");
+      setGalleryListError("");
+      setGalleryListMessage("");
       await galleryApi.reorder(token, orderedItems.map((item) => item.id));
       await refreshAdminItems(orderedItems.map((item, index) => ({ ...item, displayOrder: (index + 1) * 10 })));
-      setGalleryMessage("Gallery order saved.");
+      setGalleryListMessage("Gallery order saved.");
     } catch (nextError) {
-      setGalleryError(nextError instanceof Error ? nextError.message : "Unable to save order.");
+      setGalleryListError(nextError instanceof Error ? nextError.message : "Unable to save order.");
     } finally {
     }
   };
