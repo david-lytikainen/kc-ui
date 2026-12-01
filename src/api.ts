@@ -79,6 +79,13 @@ export type OrderReview = {
   updatedAt: string;
 };
 
+export type QuoteItem = {
+  id: number;
+  label: string;
+  amountCents: number;
+  displayOrder: number;
+};
+
 export type Order = {
   orderKind: string;
   orderNumber: string;
@@ -105,6 +112,8 @@ export type Order = {
   shippingPostalCode: string | null;
   shippingCountry: string | null;
   paymentPending: boolean;
+  trackingLink: string | null;
+  quoteItems: QuoteItem[];
   customerConfirmedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -241,6 +250,6 @@ export const orderApi = {
   confirmReceived: (orderNumber: string) => request<Order>(`/orders/${orderNumber}/confirm-received`, { method: "POST" }),
   submitReview: (orderNumber: string, rating: number, body: string) => request<Order>(`/orders/${orderNumber}/review`, { method: "POST", body: JSON.stringify({ rating, body }) }),
   listAdmin: (token: string, page: number) => request<PaginatedOrders>(`/admin/orders?page=${page}&page_size=10`, { method: "GET" }, token),
-  setQuote: (token: string, orderNumber: string, quoteAmount: string) => request<Order>(`/admin/orders/${orderNumber}/quote`, { method: "POST", body: JSON.stringify({ quoteAmount }) }, token),
-  updateStatus: (token: string, orderNumber: string, status: string) => request<Order>(`/admin/orders/${orderNumber}/status`, { method: "POST", body: JSON.stringify({ status }) }, token),
+  setQuote: (token: string, orderNumber: string, items: { label: string; amount: string }[]) => request<Order>(`/admin/orders/${orderNumber}/quote`, { method: "POST", body: JSON.stringify({ items }) }, token),
+  updateStatus: (token: string, orderNumber: string, status: string, trackingLink?: string) => request<Order>(`/admin/orders/${orderNumber}/status`, { method: "POST", body: JSON.stringify({ status, trackingLink }) }, token),
 };

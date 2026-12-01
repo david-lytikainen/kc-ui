@@ -174,7 +174,7 @@ export default function App() {
         {view === "gallery_item" && galleryItemId !== null ? <GalleryItemPage itemId={galleryItemId} onBackToGallery={showFullGallery} onOpenOrder={openOrder} /> : null}
         {view === "login" || (view === "profile" && (!user || !token)) ? <AuthPanel onAuthed={handleAuthed} /> : null}
         {view === "profile" && user && token ? <ProfilePage token={token} user={user} onGalleryChanged={() => setGalleryRefreshToken((current) => current + 1)} onOpenOrder={openOrder} onLogout={handleLogout} /> : null}
-        {view === "order" && orderNumber ? <OrderPage orderNumber={orderNumber} token={token} onBackHome={showHome} /> : null}
+        {view === "order" && orderNumber ? <OrderPage key={orderNumber} orderNumber={orderNumber} token={token} /> : null}
       </main>
     </div>
   );

@@ -324,3 +324,23 @@ a {
   --bs-alert-border-color: color-mix(in srgb, var(--bootstrap-danger) 30%, white);
   --bs-alert-link-color: var(--bootstrap-danger);
 }
+.order-wizard { max-width: 48rem; }
+.order-steps { display: flex; list-style: none; margin: 0; padding: 0; }
+.order-steps li { flex: 1 1 0; min-width: 0; position: relative; text-align: center; font-size: .875rem; }
+.step-dot { display: block; width: 1.5rem; height: 1.5rem; margin: 0 auto .5rem; border: 2px solid var(--bootstrap-primary); border-radius: 50%; }
+.reached .step-dot { background: var(--bootstrap-primary); }
+.order-steps li + li::before { content: ""; position: absolute; top: .7rem; right: calc(50% + .75rem); width: calc(100% - 1.5rem); border-top: 2px dotted var(--bootstrap-primary); }
+.order-steps li.reached::before { border-top-style: solid; }
+.order-steps li.reached + li:not(.reached)::after {
+  content: "";
+  position: absolute;
+  top: .7rem;
+  right: 100%;
+  width: calc(50% - .75rem);
+  border-top: 2px solid var(--bootstrap-primary);
+}
+.quote-line { display: flex; align-items: baseline; gap: .5rem; max-width: 26rem; }
+.quote-line::before { content: ""; flex: 1; border-top: 1px dotted currentColor; }
+.quote-line span:first-child { order: -1; }
+.order-dialog { width: min(28rem, 94%); border: 1px solid var(--line); border-radius: 8px; padding: 1.5rem; background: var(--bg-panel); }
+.order-dialog::backdrop { background: rgb(0 0 0 / .45); }

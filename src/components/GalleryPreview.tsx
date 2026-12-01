@@ -121,21 +121,21 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
     return () => window.removeEventListener("resize", handleResize);
   }, [mode]);
 
-  useEffect(() => {
-    if (mode === "full") {
-      return;
-    }
+  // useEffect(() => {
+  //   if (mode === "full") {
+  //     return;
+  //   }
 
-    if (items.length <= itemsPerSlide) {
-      return;
-    }
+  //   if (items.length <= itemsPerSlide) {
+  //     return;
+  //   }
 
-    const intervalId = window.setInterval(() => {
-      setCurrentSlide((current) => (current + 1) % slideCount);
-    }, 5000);
+  //   const intervalId = window.setInterval(() => {
+  //     setCurrentSlide((current) => (current + 1) % slideCount);
+  //   }, 5000);
 
-    return () => window.clearInterval(intervalId);
-  }, [items.length, itemsPerSlide, mode, slideCount]);
+  //   return () => window.clearInterval(intervalId);
+  // }, [items.length, itemsPerSlide, mode, slideCount]);
 
   return (
     <section id="gallery" className="row g-3">

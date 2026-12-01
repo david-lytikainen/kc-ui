@@ -1,10 +1,9 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Order, orderApi } from "../api";
 
 type OrderPageProps = {
   orderNumber: string;
   token: string;
-  onBackHome: () => void;
 };
 
 function formatCurrency(cents: number | null) {
@@ -15,7 +14,28 @@ function formatCurrency(cents: number | null) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
-export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageProps) {
+type QuoteDraftItem = {
+  label: string;
+  amount: string;
+};
+
+function timelineForOrder(orderKind: string) {
+  return orderKind === "gallery" || orderKind === "gallery_inquiry"
+    ? ["Inquiry", "Ordered", "Shipped", "Delivered"]
+    : ["Submitted", "Payment", "In Progress", "Shipped", "Delivered"];
+}
+
+function timelineStatus(orderKind: string, status: string) {
+  const legacy: Record<string, string> = { submitted: "Submitted", quoted: "Payment", accepted: "In Progress", in_progress: "In Progress", shipped: "Shipped", delivered: "Delivered" };
+  status = legacy[status] ?? status;
+  if (orderKind === "gallery" && status === "In Progress") return "Ordered";
+  if (orderKind === "gallery" && status === "Payment") {
+    return "Inquiry";
+  }
+  return status;
+}
+
+export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -26,7 +46,10 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
   const [pendingEmailCommentIds, setPendingEmailCommentIds] = useState<number[]>([]);
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [editingBody, setEditingBody] = useState("");
-  const [quoteAmount, setQuoteAmount] = useState("");
+  const [quoteItems, setQuoteItems] = useState<QuoteDraftItem[]>([{ label: "", amount: "" }]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [trackingLink, setTrackingLink] = useState("");
   const [isConfirmingReceived, setIsConfirmingReceived] = useState(false);
   const [reviewRating, setReviewRating] = useState("5");
   const [reviewBody, setReviewBody] = useState("");
@@ -44,11 +67,7 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
       const comment = nextOrder.comments.find((entry) => entry.id === commentId);
       return Boolean(comment) && !comment?.emailSentAt && !comment?.emailError;
     }));
-    if (nextOrder.orderKind === "commission" && nextOrder.quoteAmountCents !== null) {
-      setQuoteAmount((nextOrder.quoteAmountCents / 100).toFixed(2));
-      return;
-    }
-    setQuoteAmount("");
+
   };
 
   const clearFeedback = () => {
@@ -201,9 +220,13 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
   const handleQuote = async () => {
     try {
       clearFeedback();
-      const nextOrder = await orderApi.setQuote(token, orderNumber, quoteAmount);
+      const items = quoteItems.map((item) => ({ label: item.label.trim(), amount: item.amount.trim() })).filter((item) => item.label || item.amount);
+      if (!items.length || items.some((item) => !item.label || !item.amount)) {
+        throw new Error("Each quote row needs a description and amount.");
+      }
+      const nextOrder = await orderApi.setQuote(token, orderNumber, items);
       applyOrder(nextOrder);
-      setMessage("Quote saved.");
+      dialog.current?.close();
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to save quote.");
     }
@@ -212,9 +235,9 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
   const handleStatusUpdate = async (status: string) => {
     try {
       clearFeedback();
-      const nextOrder = await orderApi.updateStatus(token, orderNumber, status);
+      const nextOrder = await orderApi.updateStatus(token, orderNumber, status, trackingLink);
       applyOrder(nextOrder);
-      setMessage("Status updated.");
+      dialog.current?.close();
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to update status.");
     }
@@ -263,95 +286,72 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
     return <p className="text-danger">Order not found.</p>;
   }
 
+  const gallery = isGalleryInquiry || isGalleryOrder;
+  const steps = timelineForOrder(order.orderKind);
+  const stage = timelineStatus(order.orderKind, order.status);
+  const current = steps.indexOf(stage);
+  const quoting = !gallery && stage === "Submitted";
+  const shipping = stage === "Ordered" || stage === "In Progress";
+  const paid = !order.paymentPending && current >= (gallery ? 1 : 2);
+  const total = quoteItems.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
+  const validQuote = total > 0 && quoteItems.every(item => item.label.trim() && /^\d+(\.\d{1,2})?$/.test(item.amount));
+  const canPay = !viewerIsAdmin && (stage === "Payment" || isGalleryInquiry) && !!order.quoteAmountCents;
+
+  function openEditor() {
+    clearFeedback();
+    setTrackingLink("");
+    setQuoteItems([{ label: "", amount: "" }]);
+    dialog.current?.showModal();
+  }
+
   return (
-    <section className="d-grid gap-4">
-      <button className="btn btn-link p-0 text-start" type="button" onClick={onBackHome}>Back home</button>
-      <div>
-        <p className="text-uppercase small fw-bold text-success">Order {order.orderNumber}</p>
-        <div className="d-flex flex-wrap gap-2 align-items-center">
-          <h2 className="h2 mb-0">{order.customerName}</h2>
-          {order.customerConfirmedAt ? (
-            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 28, height: 28, borderRadius: 999, background: "rgba(47, 133, 90, 0.16)", color: "var(--success)", fontWeight: 900 }}>
-              ✓
-            </span>
-          ) : null}
-        </div>
-      </div>
-      <div className="card p-3 d-grid gap-2">
-        <p className="mb-0">Status: <strong>{order.status}</strong></p>
-        <p style={{ margin: 0 }}>{isGalleryOrder || isGalleryInquiry ? "Artwork" : "Service"}: {order.categoryName}</p>
-        {!isGalleryInquiry ? <p style={{ margin: 0 }}>Email: {order.customerEmail}</p> : null}
-        {!isGalleryOrder && !isGalleryInquiry ? <p style={{ margin: 0 }}>Phone: {order.customerPhone}</p> : null}
-        {!isGalleryOrder && !isGalleryInquiry ? <p style={{ margin: 0 }}>Medium: {order.medium}</p> : null}
-        {!isGalleryOrder && !isGalleryInquiry ? <p style={{ margin: 0 }}>Size: {order.size}</p> : null}
-        {!isGalleryOrder && !isGalleryInquiry ? <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.5 }}>{order.instructions}</p> : null}
-        <p style={{ margin: 0 }}>{isGalleryOrder || isGalleryInquiry ? "Amount" : "Quote"}: {formatCurrency(order.quoteAmountCents)}</p>
-        {order.appliedReviewDiscountCents > 0 ? <p style={{ margin: 0, color: "var(--success)" }}>Review discount: -{formatCurrency(order.appliedReviewDiscountCents)}</p> : null}
-        {order.payableAmountCents !== null ? <p style={{ margin: 0, fontWeight: 700 }}>{order.paymentPending || order.status === "In Progress" || order.status === "Shipped" || order.status === "Delivered" || order.status === "accepted" || order.status === "in_progress" || order.status === "shipped" || order.status === "delivered" ? "Paid total" : "Total due"}: {formatCurrency(order.payableAmountCents)}</p> : null}
-        {!viewerIsAdmin && (order.status === "Payment" || order.status === "quoted" || isGalleryInquiry) ? <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.95rem" }}>Enter a 10% review reward code in Stripe Checkout when you have one.</p> : null}
-        {(isGalleryOrder || isGalleryInquiry) && order.galleryImageUrl ? <img className="gallery-cover" src={order.galleryImageUrl} alt={order.categoryName} style={{ maxWidth: 420 }} /> : null}
-        {order.files.length ? (
-          <div style={{ display: "grid", gap: 8 }}>
-            <p style={{ margin: 0, fontWeight: 700 }}>{isGalleryOrder || isGalleryInquiry ? "Artwork" : "Reference images"}</p>
-            {order.files.map((file) => <a key={file.id} href={file.fileUrl} target="_blank" rel="noreferrer">{file.fileName}</a>)}
-          </div>
-        ) : null}
-        {isGalleryOrder ? (
-          <div style={{ display: "grid", gap: 4 }}>
-            <p style={{ margin: 0, fontWeight: 700 }}>Shipping</p>
-            <p style={{ margin: 0 }}>{order.shippingName || order.customerName}</p>
-            {order.shippingLine1 ? <p style={{ margin: 0 }}>{order.shippingLine1}</p> : null}
-            {order.shippingLine2 ? <p style={{ margin: 0 }}>{order.shippingLine2}</p> : null}
-            {(order.shippingCity || order.shippingState || order.shippingPostalCode) ? <p style={{ margin: 0 }}>{[order.shippingCity, order.shippingState, order.shippingPostalCode].filter(Boolean).join(", ")}</p> : null}
-            {order.shippingCountry ? <p style={{ margin: 0 }}>{order.shippingCountry}</p> : null}
-          </div>
-        ) : null}
-        {isGalleryOrder && order.paymentPending ? <p style={{ margin: 0, color: "var(--muted)" }}>Payment is still processing. This page will refresh automatically.</p> : null}
-        {order.customerConfirmedAt ? <p style={{ margin: 0, color: "var(--success)" }}>Customer confirmed receipt on {new Date(order.customerConfirmedAt).toLocaleString()}.</p> : null}
-      </div>
-
-      {!viewerIsAdmin && !isGalleryOrder && !isGalleryInquiry && (order.status === "Payment" || order.status === "quoted") ? (
-        <div className="d-flex flex-wrap gap-2">
-          <button className="btn btn-primary" type="button" onClick={() => void handleCreateCheckout()}>Pay Now</button>
-        </div>
-      ) : null}
-      {!viewerIsAdmin && isGalleryInquiry && order.quoteAmountCents !== null ? (
-        <div className="d-flex flex-wrap gap-2">
-          <button className="btn btn-primary" type="button" onClick={() => void handleCreateCheckout()}>Pay Now</button>
-        </div>
-      ) : null}
-      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") && !order.customerConfirmedAt ? (
-        <div className="card p-3 d-grid gap-3">
-          <p className="fw-bold mb-0">Did you receive this order?</p>
-          {isConfirmingReceived ? (
-            <div className="d-flex flex-wrap gap-2">
-              <button className="btn btn-primary" type="button" onClick={() => void handleConfirmReceived()}>Yes, confirm</button>
-              <button className="btn btn-outline-secondary" type="button" onClick={() => setIsConfirmingReceived(false)}>No</button>
-            </div>
-          ) : (
-            <button className="btn btn-primary" type="button" onClick={() => setIsConfirmingReceived(true)}>Confirm received</button>
-          )}
-        </div>
-      ) : null}
-
-      {viewerIsAdmin ? (
-        <div style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)", boxShadow: "0 10px 30px rgba(31, 51, 40, 0.08)" }}>
-          <p style={{ margin: 0, color: "var(--text-dark)", fontFamily: "var(--serif)", fontWeight: 700 }}>Admin controls</p>
-          {!isGalleryOrder && !isGalleryInquiry && (order.status === "Submitted" || order.status === "submitted") ? (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-              <input value={quoteAmount} onChange={(event) => setQuoteAmount(event.target.value)} placeholder="Quote amount" style={{ flex: "1 1 180px", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "rgba(255, 253, 248, 0.94)", color: "var(--text-dark)", fontSize: "1rem" }} />
-              <button type="button" onClick={() => void handleQuote()} style={{ border: "1px solid var(--leaf-800)", borderRadius: 8, padding: "14px 16px", background: "var(--leaf-800)", color: "var(--text-light)", fontWeight: 800, boxShadow: "0 12px 28px rgba(31, 51, 40, 0.18)" }}>Save quote</button>
-            </div>
-          ) : null}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-            {order.status === "In Progress" || order.status === "in_progress" ? <button type="button" onClick={() => void handleStatusUpdate("Shipped")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark shipped</button> : null}
-            {order.status === "Shipped" || order.status === "shipped" ? <button type="button" onClick={() => void handleStatusUpdate("Delivered")} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Mark delivered</button> : null}
-          </div>
-        </div>
-      ) : null}
-
-      {(!isGalleryOrder || !order.paymentPending) ? <section style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)", boxShadow: "0 10px 30px rgba(31, 51, 40, 0.08)" }}>
-        <p style={{ margin: 0, color: "var(--text-dark)", fontFamily: "var(--serif)", fontWeight: 700 }}>Comments</p>
+    <section className="order-wizard mx-auto d-grid gap-4">
+      <ol className="order-steps">
+        {steps.map((step, index) => <li key={step} className={index <= current ? "reached" : ""}>
+          <span className="step-dot" />{step}
+        </li>)}
+      </ol>
+      <h2 className="mb-0">{order.categoryName} for {order.customerName}</h2>
+      {viewerIsAdmin && (quoting || shipping) && <div><button className="btn btn-primary" onClick={openEditor}>{quoting ? "Quote" : "Shipped"}</button></div>}
+      {viewerIsAdmin && stage === "Shipped" && <div><button className="btn btn-primary" onClick={() => void handleStatusUpdate("Delivered")}>Delivered</button></div>}
+      {order.trackingLink && <a href={order.trackingLink} target="_blank" rel="noreferrer">Track your shipment</a>}
+      {order.quoteAmountCents !== null && <div className="position-relative">
+        <details key={stage} open={stage === "Payment" || isGalleryInquiry}>
+          <summary className="h3"><span>{formatCurrency(order.payableAmountCents ?? order.quoteAmountCents)}</span>
+            {paid && <small className="badge border text-success ms-3 fs-6">Paid</small>}
+            {canPay && <button className="btn btn-primary ms-3" onClick={event => { event.preventDefault(); void handleCreateCheckout(); }}>Pay Now</button>}
+          </summary>
+          {(order.quoteItems.length ? order.quoteItems : [{ id: 0, label: order.categoryName, amountCents: order.quoteAmountCents }]).map(item =>
+            <div className="quote-line" key={item.id}><span>{item.label}</span><span>{formatCurrency(item.amountCents)}</span></div>)}
+          {order.appliedReviewDiscountCents > 0 && <p>Review discount: -{formatCurrency(order.appliedReviewDiscountCents)}</p>}
+        </details>
+      </div>}
+      {order.instructions && <p className="mb-0">{order.instructions}</p>}
+      {order.paymentPending && <p>Payment is processing.</p>}
+      <details><summary>Images</summary>
+        {order.files.length ? order.files.map(file => <a key={file.id} href={file.fileUrl} target="_blank" rel="noreferrer" className="d-block my-2">
+          <img src={file.fileUrl} alt={file.fileName} className="img-fluid" style={{ maxHeight: "70vh" }} /></a>) : <p>No images attached.</p>}
+      </details>
+      {viewerIsAdmin && (quoting || shipping) && <dialog ref={dialog} className="order-dialog" onCancel={event => { if (saving) event.preventDefault(); }}>
+        <form className="d-grid gap-3" onSubmit={async event => {
+          event.preventDefault();
+          setSaving(true);
+          try { await (quoting ? handleQuote() : handleStatusUpdate("Shipped")); } finally { setSaving(false); }
+        }}>
+          <button type="button" className="btn-close ms-auto" disabled={saving} onClick={() => dialog.current?.close()} />
+          {quoting ? <>
+            {quoteItems.map((item, index) => <div key={index} className="input-group">
+              <input className="form-control" placeholder="Item" required maxLength={255} value={item.label} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,label:e.target.value} : row))}/>
+              <span className="input-group-text">$</span>
+              <input className="form-control" type="number" min="0" step=".01" required placeholder="0" value={item.amount} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,amount:e.target.value} : row))}/>
+            </div>)}
+            <button className="btn btn-outline-secondary" type="button" onClick={() => setQuoteItems([...quoteItems,{label:"",amount:""}])}>+</button>
+          </> : <label>Tracking Link<input required className="form-control" type="url" pattern="https?://.+" value={trackingLink} onChange={e => setTrackingLink(e.target.value)} /></label>}
+          {error && <p className="text-danger">{error}</p>}
+          <button className="btn btn-primary mx-auto" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Shipped"}</button>
+        </form>
+      </dialog>}
+      {(!isGalleryOrder || !order.paymentPending) && <details open={window.location.hash.startsWith("#comment-")}><summary>Comments</summary><div className="d-grid gap-3 mt-3">
         {order.comments.map((comment) => (
           <article key={comment.id} id={`comment-${comment.id}`} style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--line)", borderRadius: 8, background: comment.authorRole === "admin" ? "var(--bg-navbar)" : "var(--bg-panel)" }}>
             <p style={{ margin: 0, fontWeight: 700 }}>{comment.authorRole === "admin" ? "Admin" : "Customer"} comment</p>
@@ -381,7 +381,7 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
           {commentSubmitError ? <p style={{ margin: 0, color: "var(--danger)", fontSize: "0.9rem" }}>{commentSubmitError}</p> : null}
           <button type="submit" disabled={isSubmittingComment} style={{ border: "1px solid var(--leaf-800)", borderRadius: 8, padding: "14px 16px", background: "var(--leaf-800)", color: "var(--text-light)", fontWeight: 800, boxShadow: "0 12px 28px rgba(31, 51, 40, 0.18)" }}>{isSubmittingComment ? "Posting..." : "Add comment"}</button>
         </form>
-      </section> : null}
+      </div></details>}
 
       {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
         <section style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)", boxShadow: "0 10px 30px rgba(31, 51, 40, 0.08)" }}>
@@ -413,6 +413,20 @@ export default function OrderPage({ orderNumber, token, onBackHome }: OrderPageP
             </form>
           ) : null}
         </section>
+      ) : null}
+
+      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") && !order.customerConfirmedAt ? (
+        <div className="card p-3 d-grid gap-3">
+          <p className="fw-bold mb-0">Did you receive this order?</p>
+          {isConfirmingReceived ? (
+            <div className="d-flex flex-wrap gap-2">
+              <button className="btn btn-primary" type="button" onClick={() => void handleConfirmReceived()}>Yes, confirm</button>
+              <button className="btn btn-outline-secondary" type="button" onClick={() => setIsConfirmingReceived(false)}>No</button>
+            </div>
+          ) : (
+            <button className="btn btn-primary" type="button" onClick={() => setIsConfirmingReceived(true)}>Confirm received</button>
+          )}
+        </div>
       ) : null}
 
       {error ? <p style={{ margin: 0, color: "var(--danger)" }}>{error}</p> : null}
