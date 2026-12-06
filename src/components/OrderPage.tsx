@@ -325,6 +325,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
             <div className="quote-line" key={item.id}><span>{item.label}</span><span>{formatCurrency(item.amountCents)}</span></div>)}
           {order.appliedReviewDiscountCents > 0 && <p>Review discount: -{formatCurrency(order.appliedReviewDiscountCents)}</p>}
         </details>
+        {canPay && <p className="small text-body-secondary mb-0">{order.reviewDiscountAvailable ? "Your unused 10% review reward will be applied automatically in Stripe Checkout." : "Enter a 10% review reward code in Stripe Checkout when you have one."}</p>}
       </div>}
       {order.instructions && <p className="mb-0">{order.instructions}</p>}
       {order.paymentPending && <p>Payment is processing.</p>}
