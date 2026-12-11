@@ -295,6 +295,8 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const paid = !order.paymentPending && current >= (gallery ? 1 : 2);
   const total = quoteItems.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
   const validQuote = total > 0 && quoteItems.every(item => item.label.trim() && /^\d+(\.\d{1,2})?$/.test(item.amount));
+  const lastQuoteItem = quoteItems[quoteItems.length - 1];
+  const canAddQuoteItem = Boolean(lastQuoteItem?.label.trim() && lastQuoteItem?.amount.trim());
   const canPay = !viewerIsAdmin && (stage === "Payment" || isGalleryInquiry) && !!order.quoteAmountCents;
 
   function openEditor() {
@@ -334,7 +336,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
           <img src={file.fileUrl} alt={file.fileName} className="img-fluid" style={{ maxHeight: "70vh" }} /></a>) : <p>No images attached.</p>}
       </details>
       {viewerIsAdmin && (quoting || shipping) && <dialog ref={dialog} className="order-dialog" onCancel={event => { if (saving) event.preventDefault(); }}>
-        <form className="d-grid gap-3" onSubmit={async event => {
+        <form className="d-grid" onSubmit={async event => {
           event.preventDefault();
           setSaving(true);
           try { await (quoting ? handleQuote() : handleStatusUpdate("Shipped")); } finally { setSaving(false); }
@@ -346,7 +348,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
               <span className="input-group-text">$</span>
               <input className="form-control" type="number" min="0" step=".01" required placeholder="0" value={item.amount} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,amount:e.target.value} : row))}/>
             </div>)}
-            <button className="btn btn-outline-secondary" type="button" onClick={() => setQuoteItems([...quoteItems,{label:"",amount:""}])}>+</button>
+            <button className="btn btn-outline-secondary" type="button" disabled={!canAddQuoteItem} onClick={() => setQuoteItems(items => [...items,{label:"",amount:""}])}>+</button>
           </> : <label>Tracking Link<input required className="form-control" type="url" pattern="https?://.+" value={trackingLink} onChange={e => setTrackingLink(e.target.value)} /></label>}
           {error && <p className="text-danger">{error}</p>}
           <button className="btn btn-primary mx-auto" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Shipped"}</button>
