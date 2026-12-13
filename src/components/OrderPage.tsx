@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import BootstrapModal from "bootstrap/js/dist/modal";
 import { Order, orderApi } from "../api";
 
 type OrderPageProps = {
@@ -47,7 +48,9 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [editingBody, setEditingBody] = useState("");
   const [quoteItems, setQuoteItems] = useState<QuoteDraftItem[]>([{ label: "", amount: "" }]);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const bootstrapModal = useRef<BootstrapModal | null>(null);
+  const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [trackingLink, setTrackingLink] = useState("");
   const [isConfirmingReceived, setIsConfirmingReceived] = useState(false);
@@ -60,6 +63,20 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const viewerIsAdmin = Boolean(order?.viewerIsAdmin);
   const isGalleryOrder = order?.orderKind === "gallery";
   const isGalleryInquiry = order?.orderKind === "gallery_inquiry";
+
+  useEffect(() => {
+    if (!viewerIsAdmin || !dialog.current) return;
+    const element = dialog.current;
+    const modal = new BootstrapModal(element);
+    const preventHideWhileSaving = (event: Event) => { if (savingRef.current) event.preventDefault(); };
+    element.addEventListener("hide.bs.modal", preventHideWhileSaving);
+    bootstrapModal.current = modal;
+    return () => {
+      element.removeEventListener("hide.bs.modal", preventHideWhileSaving);
+      modal.dispose();
+      bootstrapModal.current = null;
+    };
+  }, [viewerIsAdmin]);
 
   const applyOrder = (nextOrder: Order) => {
     setOrder(nextOrder);
@@ -225,8 +242,9 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
         throw new Error("Each quote row needs a description and amount.");
       }
       const nextOrder = await orderApi.setQuote(token, orderNumber, items);
+      savingRef.current = false;
+      bootstrapModal.current?.hide();
       applyOrder(nextOrder);
-      dialog.current?.close();
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to save quote.");
     }
@@ -236,8 +254,9 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
     try {
       clearFeedback();
       const nextOrder = await orderApi.updateStatus(token, orderNumber, status, trackingLink);
+      savingRef.current = false;
+      bootstrapModal.current?.hide();
       applyOrder(nextOrder);
-      dialog.current?.close();
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to update status.");
     }
@@ -303,7 +322,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
     clearFeedback();
     setTrackingLink("");
     setQuoteItems([{ label: "", amount: "" }]);
-    dialog.current?.showModal();
+    bootstrapModal.current?.show();
   }
 
   return (
@@ -335,13 +354,19 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
         {order.files.length ? order.files.map(file => <a key={file.id} href={file.fileUrl} target="_blank" rel="noreferrer" className="d-block my-2">
           <img src={file.fileUrl} alt={file.fileName} className="img-fluid" style={{ maxHeight: "70vh" }} /></a>) : <p>No images attached.</p>}
       </details>
-      {viewerIsAdmin && (quoting || shipping) && <dialog ref={dialog} className="order-dialog" onCancel={event => { if (saving) event.preventDefault(); }}>
-        <form className="d-grid" onSubmit={async event => {
+      {viewerIsAdmin && <div className="modal fade order-modal" ref={dialog} tabIndex={-1} aria-labelledby="orderEditorLabel" aria-hidden="true">
+        <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable" style={{ maxWidth: "28rem" }}>
+        <form className="modal-content" onSubmit={async event => {
           event.preventDefault();
+          savingRef.current = true;
           setSaving(true);
-          try { await (quoting ? handleQuote() : handleStatusUpdate("Shipped")); } finally { setSaving(false); }
+          try { await (quoting ? handleQuote() : handleStatusUpdate("Shipped")); } finally { savingRef.current = false; setSaving(false); }
         }}>
-          <button type="button" className="btn-close ms-auto" disabled={saving} onClick={() => dialog.current?.close()} />
+          <div className="modal-header">
+            <h2 className="modal-title fs-5" id="orderEditorLabel">{quoting ? "Quote" : "Shipping"}</h2>
+            <button className="btn-close" type="button" aria-label="Close" disabled={saving} onClick={() => bootstrapModal.current?.hide()} />
+          </div>
+          <div className="modal-body d-grid gap-3">
           {quoting ? <>
             {quoteItems.map((item, index) => <div key={index} className="input-group">
               <input className="form-control" placeholder="Item" required maxLength={255} value={item.label} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,label:e.target.value} : row))}/>
@@ -351,9 +376,14 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
             <button className="btn btn-outline-secondary" type="button" disabled={!canAddQuoteItem} onClick={() => setQuoteItems(items => [...items,{label:"",amount:""}])}>+</button>
           </> : <label>Tracking Link<input required className="form-control" type="url" pattern="https?://.+" value={trackingLink} onChange={e => setTrackingLink(e.target.value)} /></label>}
           {error && <p className="text-danger">{error}</p>}
-          <button className="btn btn-primary mx-auto" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Shipped"}</button>
+          </div>
+          <div className="modal-footer">
+          <button className="btn btn-outline-secondary" type="button" disabled={saving} onClick={() => bootstrapModal.current?.hide()}>Cancel</button>
+          <button className="btn btn-primary" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Shipped"}</button>
+          </div>
         </form>
-      </dialog>}
+        </div>
+      </div>}
       {(!isGalleryOrder || !order.paymentPending) && <details open={window.location.hash.startsWith("#comment-")}><summary>Comments</summary><div className="d-grid gap-3 mt-3">
         {order.comments.map((comment) => (
           <article key={comment.id} id={`comment-${comment.id}`} style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--line)", borderRadius: 8, background: comment.authorRole === "admin" ? "var(--bg-navbar)" : "var(--bg-panel)" }}>

@@ -342,5 +342,4 @@ a {
 .quote-line { display: flex; align-items: baseline; gap: .5rem; max-width: 26rem; }
 .quote-line::before { content: ""; flex: 1; border-top: 1px dotted currentColor; }
 .quote-line span:first-child { order: -1; }
-.order-dialog { width: min(28rem, 94%); border: 1px solid var(--line); border-radius: 8px; padding: 1.5rem; background: var(--bg-panel); }
-.order-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.order-modal .modal-content { background: var(--bg-panel); border-color: var(--line); }
