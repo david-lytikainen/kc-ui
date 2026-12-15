@@ -98,7 +98,9 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
 
   return (
     <section className="d-grid gap-4">
-      <button className="btn btn-outline-secondary" type="button" onClick={onBackToGallery}>Back to gallery</button>
+      <button className="btn me-auto border rounded" type="button" onClick={onBackToGallery}>
+        <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Back to Gallery
+      </button>
       {isLoading ? <p className="text-muted">Loading gallery item...</p> : null}
       {error ? <p className="text-danger">{error}</p> : null}
       {!isLoading && !error && item ? (

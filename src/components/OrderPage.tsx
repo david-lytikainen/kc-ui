@@ -4,6 +4,7 @@ import { Order, orderApi } from "../api";
 type OrderPageProps = {
   orderNumber: string;
   token: string;
+  onBackToAdmin: () => void;
 };
 
 function formatCurrency(cents: number | null) {
@@ -18,6 +19,8 @@ type QuoteDraftItem = {
   label: string;
   amount: string;
 };
+
+const reviewRatings = [1, 2, 3, 4, 5];
 
 function timelineForOrder(orderKind: string) {
   return orderKind === "gallery" || orderKind === "gallery_inquiry"
@@ -35,7 +38,7 @@ function timelineStatus(orderKind: string, status: string) {
   return status;
 }
 
-export default function OrderPage({ orderNumber, token }: OrderPageProps) {
+export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPageProps) {
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -46,6 +49,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const [pendingEmailCommentIds, setPendingEmailCommentIds] = useState<number[]>([]);
   const [emailSentFeedbackIds, setEmailSentFeedbackIds] = useState<number[]>([]);
   const emailFeedbackTimers = useRef(new Map<number, number>());
+  const commentRefreshVersion = useRef(0);
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [confirmingDeleteCommentId, setConfirmingDeleteCommentId] = useState<number | null>(null);
   const [editingBody, setEditingBody] = useState("");
@@ -60,7 +64,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const [trackingLink, setTrackingLink] = useState("");
   const [isConfirmingDelivered, setIsConfirmingDelivered] = useState(false);
   const [isConfirmingReceived, setIsConfirmingReceived] = useState(false);
-  const [reviewRating, setReviewRating] = useState("5");
+  const [reviewRating, setReviewRating] = useState(5);
   const [reviewBody, setReviewBody] = useState("");
   const [reviewError, setReviewError] = useState("");
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
@@ -70,14 +74,17 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const isGalleryOrder = order?.orderKind === "gallery";
   const isGalleryInquiry = order?.orderKind === "gallery_inquiry";
 
-  const applyOrder = (nextOrder: Order) => {
-    setOrder(nextOrder);
-    setPendingEmailCommentIds((current) => current.filter((commentId) => {
-      const comment = nextOrder.comments.find((entry) => entry.id === commentId);
-      return Boolean(comment) && !comment?.emailError;
-    }));
+  const clearFinishedEmailChecks = useCallback((comments: Order["comments"]) => {
+    setPendingEmailCommentIds((current) => {
+      const pending = current.filter((id) => comments.some((comment) => comment.id === id && !comment.emailError));
+      return pending.length === current.length ? current : pending;
+    });
+  }, []);
 
-  };
+  const applyOrder = useCallback((nextOrder: Order) => {
+    setOrder(nextOrder);
+    clearFinishedEmailChecks(nextOrder.comments);
+  }, [clearFinishedEmailChecks]);
 
   const clearFeedback = () => {
     setError("");
@@ -86,7 +93,19 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
 
   const reloadOrder = useCallback(async () => {
     applyOrder(await orderApi.get(orderNumber, authToken));
-  }, [authToken, orderNumber]);
+  }, [applyOrder, authToken, orderNumber]);
+
+  const reloadComments = useCallback(async () => {
+    const version = ++commentRefreshVersion.current;
+    const comments = await orderApi.listComments(orderNumber);
+    if (version !== commentRefreshVersion.current) return;
+
+    setOrder((current) => current ? {
+      ...current,
+      comments: [...comments, ...current.comments.filter((comment) => comment.id < 0)],
+    } : current);
+    clearFinishedEmailChecks(comments);
+  }, [clearFinishedEmailChecks, orderNumber]);
 
   useEffect(() => {
     async function loadOrder() {
@@ -102,7 +121,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
     }
 
     void loadOrder();
-  }, [authToken, orderNumber]);
+  }, [applyOrder, authToken, orderNumber]);
 
   useEffect(() => {
     const checkoutSessionId = new URLSearchParams(window.location.search).get("checkout_session_id");
@@ -123,7 +142,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
     }
 
     void confirmPayment();
-  }, [orderNumber]);
+  }, [applyOrder, orderNumber]);
 
   useEffect(() => {
     if (!order?.paymentPending) {
@@ -140,12 +159,22 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
       return;
     }
 
-    const timeoutId = window.setTimeout(() => {
-      void reloadOrder();
-    }, 1500);
+    let cancelled = false;
+    async function checkEmailStatus() {
+      try {
+        await reloadComments();
+      } catch {
+        // Retry if the comment status request temporarily fails.
+      }
+      if (!cancelled) timeoutId = window.setTimeout(checkEmailStatus, 1500);
+    }
 
-    return () => window.clearTimeout(timeoutId);
-  }, [pendingEmailCommentIds, reloadOrder]);
+    let timeoutId = window.setTimeout(checkEmailStatus, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [pendingEmailCommentIds, reloadComments]);
 
   useEffect(() => {
     if (!order) return;
@@ -221,10 +250,14 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
       setOrder((current) => current ? { ...current, comments: [...current.comments, tempComment] } : current);
       setCommentBody("");
       const savedComment = await orderApi.createComment(orderNumber, nextBody, authToken);
-      setOrder((current) => current ? {
-        ...current,
-        comments: current.comments.map((comment) => comment.id === tempCommentId ? savedComment : comment),
-      } : current);
+      // A refresh that started before this response may still have an older comment list.
+      commentRefreshVersion.current++;
+      setOrder((current) => {
+        if (!current) return current;
+        const comments = current.comments.filter((comment) => comment.id !== tempCommentId);
+        if (!comments.some((comment) => comment.id === savedComment.id)) comments.push(savedComment);
+        return { ...current, comments };
+      });
       setPendingEmailCommentIds((current) => [...current, savedComment.id]);
     } catch (nextError) {
       setOrder((current) => current ? {
@@ -245,7 +278,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
       await orderApi.updateComment(orderNumber, commentId, editingBody, authToken);
       setEditingCommentId(null);
       setEditingBody("");
-      await reloadOrder();
+      await reloadComments();
       setMessage("Comment updated.");
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to update comment.");
@@ -258,7 +291,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
       clearFeedback();
       await orderApi.deleteComment(orderNumber, commentId, authToken);
       setConfirmingDeleteCommentId(null);
-      await reloadOrder();
+      await reloadComments();
       setMessage("Comment deleted.");
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to delete comment.");
@@ -335,10 +368,10 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
       clearFeedback();
       setReviewError("");
       setIsSubmittingReview(true);
-      const nextOrder = await orderApi.submitReview(orderNumber, Number(reviewRating), nextBody);
+      const nextOrder = await orderApi.submitReview(orderNumber, reviewRating, nextBody);
       applyOrder(nextOrder);
       setReviewBody("");
-      setReviewRating("5");
+      setReviewRating(5);
       setMessage(nextOrder.review?.discountAwarded ? "Review submitted. Your 10% reward code is below." : "Review submitted.");
     } catch (nextError) {
       setReviewError(nextError instanceof Error ? nextError.message : "Unable to submit review.");
@@ -367,6 +400,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const lastQuoteItem = quoteItems[quoteItems.length - 1];
   const canAddQuoteItem = Boolean(lastQuoteItem?.label.trim() && lastQuoteItem?.amount.trim());
   const canPay = !viewerIsAdmin && (stage === "Payment" || isGalleryInquiry) && !!order.quoteAmountCents;
+  const submittedReview = order.review;
 
   function openEditor() {
     clearFeedback();
@@ -389,21 +423,80 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
 
   return (
     <section className="order-wizard mx-auto d-grid">
+      {viewerIsAdmin && (
+      <button className="btn me-auto mb-4 border rounded" type="button" onClick={onBackToAdmin}>
+        <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Back to All Orders
+      </button>
+      )}
+      
+
       <ol className="order-steps">
         {steps.map((step, index) => <li key={step} className={index <= current ? "reached" : ""}>
           <span className="step-dot" />{step}
         </li>)}
       </ol>
-      <h2 className="mb-0 mt-5">{order.categoryName} for {order.customerName}</h2>
+      <h2 className="mb-0 mt-3">{order.categoryName} for {order.customerName}</h2>
       <div className="text-muted small">Order {order.orderNumber}</div>
       <div className="text-muted small mb-3">{order.customerEmail} • {order.customerPhone}</div>
 
-      {viewerIsAdmin && (quoting || shipping) && <div className={`${shipping ? 'mb-3' : ''}`}><button className="btn btn-primary w-100" disabled={saving} onClick={openEditor}>{quoting ? "Quote" : "Mark as Shipped"}</button></div>}
+
+      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") && !order.customerConfirmedAt ? (
+      <div className="card p-3 d-grid gap-3">
+        <p className="fw-bold mb-0">Did you receive this order?</p>
+        <button className="btn btn-primary" type="button" onClick={() => void handleConfirmReceived()}>Confirm received</button>
+      </div>
+      ) : null}
+
+
+      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
+      <section className="card p-3 my-3">
+        <h3 className="fs-6 fw-bold mb-0" id="order-review-heading">Leave a review</h3>
+        {submittedReview ? (
+          <article className="card p-3 d-grid gap-2 mt-3">
+            <div className="d-flex gap-1 text-primary" role="img" aria-label={`${submittedReview.rating} out of 5 stars`}>
+              {reviewRatings.map((rating) => (
+                <i key={rating} className={`${rating <= submittedReview.rating ? "fa-solid" : "fa-regular"} fa-star`} aria-hidden="true" />
+              ))}
+            </div>
+            <p className="mb-0 text-break">{submittedReview.body}</p>
+            {submittedReview.discountAwarded && submittedReview.discountCode && (
+              <p className="mb-0 small text-success">Your 10% reward code: <strong>{submittedReview.discountCode}</strong>. Enter it in Stripe Checkout.</p>
+            )}
+          </article>
+        ) : order.canLeaveReview ? (
+          <form onSubmit={handleReviewSubmit} className="">
+            <div className="text-muted small">
+              {order.reviewDiscountEligible ? "Leave a review to earn 10% off your next purchase!" : ""}
+            </div>
+            <fieldset className="review-rating mt-2" disabled={isSubmittingReview}>
+              <div className="d-flex justify-content-center">
+                {reviewRatings.map((rating) => (
+                  <div key={rating}>
+                    <input className="btn-check" type="radio" name="review-rating" id={`review-rating-${rating}`} value={rating} checked={reviewRating === rating} onChange={() => setReviewRating(rating)}/>
+                    <label className="btn border-0 fs-4 px-2 py-1 text-primary" htmlFor={`review-rating-${rating}`}>
+                      <i className={`${rating <= reviewRating ? "fa-solid" : "fa-regular"} fa-star`} />
+                      <span className="visually-hidden">{rating} {rating === 1 ? "star" : "stars"}</span>
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+
+            <textarea className="form-control" style={{ resize: "none" }} value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={2} />
+            <button className="btn btn-primary w-100" type="submit" disabled={isSubmittingReview}>{isSubmittingReview ? "Submitting..." : "Submit review"}</button>
+            {reviewError && <p className="mb-0 small text-danger" role="alert">{reviewError}</p>}
+          </form>
+        ) : null}
+      </section>
+      ) : null}
+
+
+      {viewerIsAdmin && (quoting || shipping) && <div className={`${shipping ? 'my-3' : ''}`}><button className="btn btn-primary w-100" disabled={saving} onClick={openEditor}>{quoting ? "Quote" : "Mark as Shipped"}</button></div>}
       {viewerIsAdmin && stage === "Shipped" && (
-        <div className="mb-3">
+        <div className="my-3">
           {isConfirmingDelivered ? (
             <div className="d-flex flex-wrap gap-2 align-items-center">
-              <span className="small">Mark this order as delivered?</span>
+              <span className="small">Mark delivered?</span>
               <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void handleMarkDelivered()}>
                 {saving ? "Saving..." : "Mark as Delivered"}
               </button>
@@ -412,14 +505,19 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
           ) : <button className="btn btn-primary w-100" type="button" onClick={() => setIsConfirmingDelivered(true)}>Mark as Delivered</button>}
         </div>
       )}
-      {order.trackingLink && <a className="mb-3" href={order.trackingLink} target="_blank" rel="noreferrer">Track your shipment</a>}
+
+
+      {order.trackingLink && <a className="my-3" href={order.trackingLink} target="_blank" rel="noreferrer">Track your shipment</a>}
       
       {order.quoteAmountCents !== null && 
-      <div className="position-relative">
+      <div className="my-3">
         <details key={stage} open={stage === "Payment" || isGalleryInquiry}>
-          <summary className="h3"><span>{formatCurrency(order.payableAmountCents ?? order.quoteAmountCents)}</span>
-            {paid && <small className="badge border text-success ms-3 fs-6">Paid</small>}
-            {canPay && <button className="btn btn-primary ms-3" onClick={event => { event.preventDefault(); void handleCreateCheckout(); }}>Pay Now</button>}
+          <summary className="h3">
+            <div className="d-inline-flex">
+              <span>{formatCurrency(order.payableAmountCents ?? order.quoteAmountCents)}</span>
+              {paid && <small className="badge border text-success ms-3 fs-6">Paid</small>}
+              {canPay && <button className="btn btn-primary ms-3" onClick={event => { event.preventDefault(); void handleCreateCheckout(); }}>Pay Now</button>}
+            </div>
           </summary>
           {(order.quoteItems.length ? order.quoteItems : [{ id: 0, label: order.categoryName, amountCents: order.quoteAmountCents }]).map(item =>
             <div className="quote-line" key={item.id}><span>{item.label}</span><span>{formatCurrency(item.amountCents)}</span></div>)}
@@ -428,12 +526,14 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
         {canPay && <p className="small text-body-secondary mb-0">{order.reviewDiscountAvailable ? "Your unused 10% review reward will be applied automatically in Stripe Checkout." : ""}</p>}
       </div>}
 
-      <div className="card p-3 mt-3">
-        <div className="fw-bold">Customer Instructions</div>
-        <div className="text-muted">Size: {order.size}</div>
-        {order.instructions && <p className="mb-0">{order.instructions}</p>}
-      </div>
-      {order.paymentPending && <p>Payment is processing.</p>}
+      <details className="card mt-3 p-3">
+        <summary className={`fw-bold ${order.quoteAmountCents ? "" : "d-flex"}`}>Customer Instructions</summary>
+        <div className="">
+          <div className="text-muted">Size: {order.size}</div>
+          {order.instructions && <p className="mb-0">{order.instructions}</p>}
+          {order.paymentPending && <p>Payment is processing.</p>}
+        </div>
+      </details>
       
       <details className="card mt-3"><summary className="p-3 fw-bold">Images</summary>
         <div className="px-3 pb-3">
@@ -487,8 +587,8 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
                 <label>Tracking Link<input required className="form-control" type="url" pattern="https?://.+" value={trackingLink} onChange={e => setTrackingLink(e.target.value)} /></label>}
               {error && <p className="mb-0 text-danger">{error}</p>}
             </div>
-            <div className="d-flex justify-content-center p-1 mb-2">
-              <button className="btn btn-primary" type="submit" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Mark as Shipped"}</button>
+            <div className="d-flex justify-content-center px-3 mb-2">
+              <button className="btn btn-primary w-100" type="submit" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Mark as Shipped"}</button>
             </div>
           </form>
         </dialog>
@@ -497,109 +597,69 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
       {showComments &&
       <details className="card mt-3" open={commentsOpen} onToggle={(event) => setCommentsOpen(event.currentTarget.open)}>
         <summary className="p-3 fw-bold">Comments</summary>
-        <div className="d-grid gap-3 p-3">
+        <div className="d-grid px-3 pb-3">
           {comments.length > 0 && (
-            <div ref={commentList} className="order-comment-list position-relative overflow-y-auto" tabIndex={0} role="region" aria-label="Comment history">
-              <div className="d-grid gap-3">
-                {comments.map((comment) => {
-                  const canChangeComment = comment.id === lastOwnCommentId;
-                  const isEditing = canChangeComment && editingCommentId === comment.id;
-                  const isConfirmingDelete = canChangeComment && confirmingDeleteCommentId === comment.id;
+          <div ref={commentList} className="order-comment-list position-relative overflow-y-auto" tabIndex={0} role="region">
+            <div className="d-grid gap-2">
+              {comments.map((comment) => {
+                const canChangeComment = comment.id === lastOwnCommentId;
+                const isEditing = canChangeComment && editingCommentId === comment.id;
+                const isConfirmingDelete = canChangeComment && confirmingDeleteCommentId === comment.id;
 
-                  return (
-                    <article key={comment.id} id={`comment-${comment.id}`} className={`card p-3 gap-2 ${comment.authorRole === "admin" ? "bg-light" : ""}`}>
-                      <div className="d-flex justify-content-between">
-                        <div className="mb-0 fw-bold">{comment.authorRole === "admin" ? "Kyra" : order.customerName}</div>
-                        <div className="mb-0 small text-body-secondary">{new Date(comment.updatedAt).toLocaleString()}</div>
-                      </div>
-                      {isEditing ? (
-                        <div className="d-grid gap-2">
-                          <textarea className="form-control" value={editingBody} onChange={(event) => setEditingBody(event.target.value)} rows={4} />
-                          <div className="d-flex flex-wrap gap-2 align-items-center">
-                            <button className="btn btn-primary" type="button" onClick={() => void handleCommentSave(comment.id)}>Save comment</button>
-                            <button className="btn btn-outline-secondary" type="button" onClick={() => { setEditingCommentId(null); setEditingBody(""); }}>Cancel</button>
-                          </div>
-                        </div>
-                      ) : <p className="mb-0 text-break">{comment.body}</p>}
-                      {comment.emailError && <p className="mb-0 small text-danger">{comment.emailError}</p>}
-                      {comment.id < 0 && <p className="mb-0 small text-body-secondary">Saving...</p>}
-                      {isConfirmingDelete && (
+                return (
+                  <article key={comment.id} id={`comment-${comment.id}`} className={`card p-3 gap-2 ${comment.authorRole === "admin" ? "order-comment-admin" : ""}`}>
+                    <div className="d-flex justify-content-between">
+                      <div className="mb-0 fw-bold">{comment.authorRole === "admin" ? "Kyra" : order.customerName}</div>
+                      <div className="mb-0 small text-body-secondary">{new Date(comment.updatedAt).toLocaleString()}</div>
+                    </div>
+                    {isEditing ? (
+                      <div className="d-grid gap-2">
+                        <textarea className="form-control" value={editingBody} onChange={(event) => setEditingBody(event.target.value)} rows={4} />
                         <div className="d-flex flex-wrap gap-2 align-items-center">
-                          <span className="small">Delete comment?</span>
-                          <button className="btn btn-danger" type="button" onClick={() => void handleCommentDelete(comment.id)}>Delete</button>
-                          <button className="btn btn-outline-secondary" type="button" onClick={() => setConfirmingDeleteCommentId(null)}>Cancel</button>
+                          <button className="btn btn-primary" type="button" onClick={() => void handleCommentSave(comment.id)}>Save comment</button>
+                          <button className="btn btn-outline-secondary" type="button" onClick={() => { setEditingCommentId(null); setEditingBody(""); }}>Cancel</button>
                         </div>
-                      )}
-                      {canChangeComment && !isEditing && !isConfirmingDelete && (
-                        <div className="d-flex gap-2 align-items-center">
-                          <button className="btn btn-outline-primary" type="button" aria-label="Edit comment" onClick={() => { setEditingCommentId(comment.id); setEditingBody(comment.body); }}>
-                            <i className="fa-solid fa-pencil" aria-hidden="true" />
-                          </button>
-                          <button className="btn btn-outline-danger" type="button" aria-label="Delete comment" onClick={() => setConfirmingDeleteCommentId(comment.id)}>
-                            <i className="fa-solid fa-trash-can" aria-hidden="true" />
-                          </button>
-                          {emailSentFeedbackIds.includes(comment.id) && <p className="mb-0 small text-body-secondary">Email has been sent.</p>}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
+                      </div>
+                    ) : <p className="mb-0 text-break">{comment.body}</p>}
+                    {comment.emailError && <p className="mb-0 small text-danger">{comment.emailError}</p>}
+                    {comment.id < 0 && <p className="mb-0 small text-body-secondary">Saving...</p>}
+                    {isConfirmingDelete && (
+                      <div className="d-flex flex-wrap gap-2 align-items-center">
+                        <span className="small">Delete comment?</span>
+                        <button className="btn btn-danger" type="button" onClick={() => void handleCommentDelete(comment.id)}>Delete</button>
+                        <button className="btn btn-outline-secondary" type="button" onClick={() => setConfirmingDeleteCommentId(null)}>Cancel</button>
+                      </div>
+                    )}
+                    {canChangeComment && !isEditing && !isConfirmingDelete && (
+                      <div className="d-flex gap-2 align-items-center">
+                        <button className="btn btn-outline-primary" type="button" aria-label="Edit comment" onClick={() => { setEditingCommentId(comment.id); setEditingBody(comment.body); }}>
+                          <i className="fa-solid fa-pencil" aria-hidden="true" />
+                        </button>
+                        <button className="btn btn-outline-danger" type="button" aria-label="Delete comment" onClick={() => setConfirmingDeleteCommentId(comment.id)}>
+                          <i className="fa-solid fa-trash-can" aria-hidden="true" />
+                        </button>
+                        {emailSentFeedbackIds.includes(comment.id) && <p className="mb-0 small text-body-secondary">Email has been sent.</p>}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
+          </div>
           )}
+          {comments.length && <div className="mt-2"></div>}
           <form onSubmit={handleCommentSubmit} className="d-grid">
-            <textarea className="form-control" value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="Add a comment" rows={2} />
-            {commentSubmitError ? <p className="mb-0 text-danger small">{commentSubmitError}</p> : null}
-            <button className="btn btn-primary" type="submit" disabled={isSubmittingComment}>{isSubmittingComment ? "Posting..." : "Add comment"}</button>
+            <div className="position-relative">
+              <textarea className="form-control" style={{ resize: "none", paddingRight: "35px" }} value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="Add a comment" rows={2} />
+              <button className="btn position-absolute top-50 end-0 translate-middle-y d-flex align-items-center p-0 lh-1 text-primary" type="submit" aria-label="Send comment" disabled={isSubmittingComment}>
+                <i className="fa-solid fa-circle-arrow-up fa-2x" aria-hidden="true" />
+              </button>
+            </div>
+            {commentSubmitError && <p className="mt-1 mb-0 text-danger small" role="alert">{commentSubmitError}</p>}
           </form>
         </div>
       </details>}
 
-      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
-        <section style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)", boxShadow: "0 10px 30px rgba(31, 51, 40, 0.08)" }}>
-          <p style={{ margin: 0, color: "var(--text-dark)", fontFamily: "var(--serif)", fontWeight: 700 }}>Leave a review</p>
-          {order.review ? (
-            <article style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)" }}>
-              <p style={{ margin: 0, fontWeight: 700 }}>{"★".repeat(order.review.rating)}{"☆".repeat(5 - order.review.rating)}</p>
-              <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.5 }}>{order.review.body}</p>
-              {order.review.discountAwarded && order.review.discountCode ? <p style={{ margin: 0, color: "var(--success)", fontSize: "0.9rem" }}>Your 10% reward code: <strong>{order.review.discountCode}</strong>. Enter it in Stripe Checkout.</p> : null}
-            </article>
-          ) : order.canLeaveReview ? (
-            <form onSubmit={handleReviewSubmit} style={{ display: "grid", gap: 12 }}>
-              <p style={{ margin: 0, color: "var(--muted)" }}>
-                {order.reviewDiscountEligible ? "Leave a review to earn 10% off your next purchase." : "Leave a review about this order."}
-              </p>
-              <label style={{ display: "grid", gap: 6 }}>
-                <span style={{ color: "var(--muted)" }}>Stars</span>
-                <select value={reviewRating} onChange={(event) => setReviewRating(event.target.value)} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "#fff", color: "var(--text-dark)", fontSize: "1rem" }}>
-                  <option value="5">5 stars</option>
-                  <option value="4">4 stars</option>
-                  <option value="3">3 stars</option>
-                  <option value="2">2 stars</option>
-                  <option value="1">1 star</option>
-                </select>
-              </label>
-              <textarea value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={4} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "#fff", color: "var(--text-dark)", fontSize: "1rem", resize: "vertical" }} />
-              {reviewError ? <p style={{ margin: 0, color: "var(--danger)", fontSize: "0.9rem" }}>{reviewError}</p> : null}
-              <button type="submit" disabled={isSubmittingReview} style={{ border: "1px solid var(--leaf-800)", borderRadius: 8, padding: "14px 16px", background: "var(--leaf-800)", color: "var(--text-light)", fontWeight: 800, boxShadow: "0 12px 28px rgba(31, 51, 40, 0.18)" }}>{isSubmittingReview ? "Submitting..." : "Submit review"}</button>
-            </form>
-          ) : null}
-        </section>
-      ) : null}
-
-      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") && !order.customerConfirmedAt ? (
-        <div className="card p-3 d-grid gap-3">
-          <p className="fw-bold mb-0">Did you receive this order?</p>
-          {isConfirmingReceived ? (
-            <div className="d-flex flex-wrap gap-2">
-              <button className="btn btn-primary" type="button" onClick={() => void handleConfirmReceived()}>Yes, confirm</button>
-              <button className="btn btn-outline-secondary" type="button" onClick={() => setIsConfirmingReceived(false)}>No</button>
-            </div>
-          ) : (
-            <button className="btn btn-primary" type="button" onClick={() => setIsConfirmingReceived(true)}>Confirm received</button>
-          )}
-        </div>
-      ) : null}
 
       {error ? <p style={{ margin: 0, color: "var(--danger)" }}>{error}</p> : null}
       {message ? <p style={{ margin: 0, color: "var(--success)" }}>{message}</p> : null}

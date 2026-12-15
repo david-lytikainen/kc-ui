@@ -177,7 +177,6 @@ export type CommissionDraft = {
   categoryId: string;
   customCategoryName: string;
   instructions: string;
-  medium: string;
   size: string;
   files: File[];
 };
@@ -258,12 +257,12 @@ export const orderApi = {
     }
     formData.append("custom_category_name", draft.customCategoryName);
     formData.append("instructions", draft.instructions);
-    formData.append("medium", draft.medium);
     formData.append("size", draft.size);
     draft.files.forEach((file) => formData.append("files", file));
     return request<Order>("/commissions", { method: "POST", body: formData });
   },
   get: (orderNumber: string, token?: string) => request<Order>(`/orders/${orderNumber}`, { method: "GET" }, token),
+  listComments: (orderNumber: string) => request<OrderComment[]>(`/orders/${orderNumber}/comments`, { cache: "no-store" }),
   createComment: (orderNumber: string, body: string, token?: string) => request<OrderComment>(`/orders/${orderNumber}/comments`, { method: "POST", body: JSON.stringify({ body }) }, token),
   updateComment: (orderNumber: string, commentId: number, body: string, token?: string) => request<OrderComment>(`/orders/${orderNumber}/comments/${commentId}`, { method: "PATCH", body: JSON.stringify({ body }) }, token),
   deleteComment: (orderNumber: string, commentId: number, token?: string) => request<{ status: string }>(`/orders/${orderNumber}/comments/${commentId}`, { method: "DELETE" }, token),
@@ -272,7 +271,7 @@ export const orderApi = {
   confirmCheckout: (orderNumber: string, checkoutSessionId: string) => request<Order>(`/orders/${orderNumber}/confirm-payment`, { method: "POST", body: JSON.stringify({ checkoutSessionId }) }),
   confirmReceived: (orderNumber: string) => request<Order>(`/orders/${orderNumber}/confirm-received`, { method: "POST" }),
   submitReview: (orderNumber: string, rating: number, body: string) => request<Order>(`/orders/${orderNumber}/review`, { method: "POST", body: JSON.stringify({ rating, body }) }),
-  listAdmin: (token: string, page: number) => request<PaginatedOrders>(`/admin/orders?page=${page}&page_size=10`, { method: "GET" }, token),
+  listAdmin: (token: string, page: number, pageSize: number) => request<PaginatedOrders>(`/admin/orders?page=${page}&page_size=${pageSize}`, { method: "GET" }, token),
   setQuote: (token: string, orderNumber: string, items: { label: string; amount: string }[]) => request<Order>(`/admin/orders/${orderNumber}/quote`, { method: "POST", body: JSON.stringify({ items }) }, token),
   updateStatus: (token: string, orderNumber: string, status: string, trackingLink?: string) => request<Order>(`/admin/orders/${orderNumber}/status`, { method: "POST", body: JSON.stringify({ status, trackingLink }) }, token),
 };

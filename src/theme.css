@@ -307,6 +307,7 @@ a {
 }
 .order-wizard { max-width: 48rem; }
 .order-comment-list { max-height: min(26rem, 50vh); }
+.order-comment-admin { background-color: #e2e8df; }
 .order-steps { display: flex; list-style: none; margin: 0; padding: 0; }
 .order-steps li { flex: 1 1 0; min-width: 0; position: relative; text-align: center; font-size: .875rem; }
 .step-dot { display: block; width: 1.5rem; height: 1.5rem; margin: 0 auto .5rem; border: 2px solid var(--bootstrap-primary); border-radius: 50%; }

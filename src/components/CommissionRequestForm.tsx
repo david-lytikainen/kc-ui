@@ -16,7 +16,6 @@ const emptyDraft: CommissionDraft = {
   categoryId: "",
   customCategoryName: "",
   instructions: "",
-  medium: "",
   size: "",
   files: [],
 };
@@ -51,8 +50,8 @@ export default function CommissionRequestForm({ onOrderCreated }: CommissionRequ
     try {
       setIsSubmitting(true);
       setError("");
-      if (!draft.customerName.trim() || !draft.customerEmail.trim() || !draft.customerPhone.trim() || !draft.categoryId || !draft.instructions.trim() || !draft.medium.trim() || !draft.size.trim()) {
-        throw new Error("Name, email, phone, service, instructions, medium, and size are required.");
+      if (!draft.customerName.trim() || !draft.customerEmail.trim() || !draft.customerPhone.trim() || !draft.categoryId || !draft.instructions.trim() || !draft.size.trim()) {
+        throw new Error("Name, email, phone, service, instructions, and size are required.");
       }
       if (isCustomCategory && !draft.customCategoryName.trim()) {
         throw new Error("Custom service name is required.");
@@ -83,8 +82,7 @@ export default function CommissionRequestForm({ onOrderCreated }: CommissionRequ
           <option value="custom">Custom</option>
         </select></div>
         {isCustomCategory ? <div className="col-12"><input className="form-control" required value={draft.customCategoryName} onChange={(event) => setDraft((current) => ({ ...current, customCategoryName: event.target.value }))} placeholder="Custom service" /></div> : null}
-        <div className="col-12"><textarea className="form-control" required value={draft.instructions} onChange={(event) => setDraft((current) => ({ ...current, instructions: event.target.value }))} placeholder="Instructions" rows={4} /></div>
-        {/* <div className="col-12 col-md-6"><input className="form-control" required value={draft.medium} onChange={(event) => setDraft((current) => ({ ...current, medium: event.target.value }))} placeholder="Medium" /></div> */}
+        <div className="col-12"><textarea className="form-control" style={{ resize: "none" }} required value={draft.instructions} onChange={(event) => setDraft((current) => ({ ...current, instructions: event.target.value }))} placeholder="Instructions" rows={4} /></div>
         <div className="col-12"><input className="form-control" required value={draft.size} onChange={(event) => setDraft((current) => ({ ...current, size: event.target.value }))} placeholder="Size" /></div>
         <div className="col-12"><label className="form-label text-muted">Reference images, up to 5</label><input className="form-control" type="file" accept="image/*" multiple onChange={handleFileChange} />
         {draft.files.length ? <p className="text-muted mb-0">{draft.files.length} file(s) ready to upload.</p> : null}</div>

@@ -98,8 +98,8 @@ export default function App() {
     setGalleryItemId(null);
   };
 
-  const showProfile = () => {
-    window.history.pushState({}, "", "/admin/profile");
+  const showProfile = (section?: "all-orders") => {
+    window.history.pushState({}, "", section === "all-orders" ? "/admin/profile#all-orders" : "/admin/profile");
     setView("profile");
     setOrderNumber("");
     setGalleryItemId(null);
@@ -130,7 +130,7 @@ export default function App() {
     setToken(nextToken);
     setUser(nextUser);
     setAuthError("");
-    showProfile();
+    showProfile(window.location.hash === "#all-orders" ? "all-orders" : undefined);
   };
 
   const handleLogout = () => {
@@ -147,7 +147,7 @@ export default function App() {
         onGalleryClick={showFullGallery}
         onCommissionClick={showHome}
         onHomeClick={showHome}
-        onProfileClick={showProfile}
+        onProfileClick={() => showProfile()}
       />
       <main className="container py-4 py-md-5">
         {authError ? <p className="text-danger mb-4">{authError}</p> : null}
@@ -170,7 +170,7 @@ export default function App() {
         {view === "gallery_item" && galleryItemId !== null ? <GalleryItemPage itemId={galleryItemId} onBackToGallery={showFullGallery} onOpenOrder={openOrder} /> : null}
         {view === "login" || (view === "profile" && (!user || !token)) ? <AuthPanel onAuthed={handleAuthed} /> : null}
         {view === "profile" && user && token ? <ProfilePage token={token} user={user} onGalleryChanged={() => setGalleryRefreshToken((current) => current + 1)} onOpenOrder={openOrder} onLogout={handleLogout} /> : null}
-        {view === "order" && orderNumber ? <OrderPage key={orderNumber} orderNumber={orderNumber} token={token} /> : null}
+        {view === "order" && orderNumber ? <OrderPage key={orderNumber} orderNumber={orderNumber} token={token} onBackToAdmin={() => showProfile("all-orders")} /> : null}
       </main>
     </div>
   );

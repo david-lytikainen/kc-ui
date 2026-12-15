@@ -184,7 +184,9 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
             </article>
           ))}
           </div>
-          {mode === "preview" && onOpenFullGallery ? <button className="btn btn-link p-0 text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null}
+          <div className="d-flex justify-content-center">
+            {mode === "preview" && onOpenFullGallery ? <button className="btn btn-link p-0 text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null}
+          </div>
         </div>
       ) : null}
     </section>

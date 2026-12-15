@@ -10,6 +10,7 @@ type ProfilePageProps = {
 };
 
 const emptyDraft: GalleryDraft = { title: "", description: "", price: "" };
+const ordersPageSize = 5;
 type SelectedGalleryImage = {
   file: File;
   previewUrl: string;
@@ -152,7 +153,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
       try {
         setIsLoadingOrders(true);
         setOrdersError("");
-        const response = await orderApi.listAdmin(token, ordersPage);
+        const response = await orderApi.listAdmin(token, ordersPage, ordersPageSize);
         setOrders(response.items);
         setOrdersTotal(response.total);
       } catch (nextError) {
@@ -341,7 +342,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(ordersTotal / 10));
+  const totalPages = Math.max(1, Math.ceil(ordersTotal / ordersPageSize));
   const reviewsTotalPages = Math.max(1, Math.ceil(reviewsTotal / 10));
   const moveEditingImage = (imageId: number, direction: -1 | 1) => {
     setEditingImageIds((current) => {
@@ -373,7 +374,46 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
               <h3 className="mt-3 mb-3">Admin Tools</h3>
             </div>
 
-            <details open={isEditing} className="card overflow-hidden">
+            <details id="all-orders" className="card overflow-hidden" open={window.location.hash === "#all-orders"}>
+              <summary className="p-3 fw-bold">
+                All Orders
+                {ordersError ? <span className="ms-2 text-danger small fw-normal">{ordersError}</span> : null}
+              </summary>
+              <div className="p-3 border-top d-grid gap-3">
+                {isLoadingOrders ? <p className="text-muted">Loading orders...</p> : null}
+                {!isLoadingOrders ? (
+                  <div className="row row-cols-1 row-cols-lg-2 g-3">
+                    {orders.map((order) => (
+                      <article key={order.orderNumber} className="col"><div className="card h-100 p-3 d-grid gap-2">
+                        <div className="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                          <p className="mb-0 fw-bold">{order.orderNumber}</p>
+                          <div className="d-flex align-items-center gap-2 ms-auto">
+                            <p className="mb-0 text-muted small text-nowrap">{formatRelativeAge(order.createdAt)}</p>
+                            <span className="badge rounded-pill bg-light text-dark border">
+                              {getOrderKindLabel(order.orderKind)}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="mb-0 text-muted">{order.customerName} · {order.categoryName}</p>
+                        <p className="mb-0 text-muted small">{order.customerEmail}</p>
+                        <div className="d-flex align-items-center gap-2">
+                          <p className="mb-0 text-muted">Status: {order.status}</p>{order.customerConfirmedAt ? (<span className="badge rounded-circle bg-success-subtle text-success">✓</span>) : null}
+                        </div>
+                        {order.amountCents !== null ? <p className="mb-0 text-muted">Amount: {(order.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</p> : null}
+                        {order.canOpen ? <button className="btn btn-primary btn-sm" type="button" onClick={() => onOpenOrder(order.orderNumber)}>Open order</button> : null}
+                      </div></article>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="d-flex flex-wrap gap-2 align-items-center justify-content-center">
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage === 1} onClick={() => setOrdersPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
+                  <p className="text-muted mb-0">Page {ordersPage} of {totalPages}</p>
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage >= totalPages} onClick={() => setOrdersPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
+                </div>
+              </div>
+            </details>
+
+            <details open={isEditing} className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
                 {isEditing ? "Edit Gallery Item" : "Create Gallery Item"}
                 {galleryError ? <span className="ms-2 text-danger small fw-normal">{galleryError}</span> : null}
@@ -488,77 +528,33 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
 
             <details className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
-                All Orders
-                {ordersError ? <span className="ms-2 text-danger small fw-normal">{ordersError}</span> : null}
-              </summary>
-              <div className="p-3 border-top d-grid gap-3">
-                {isLoadingOrders ? <p className="text-muted">Loading orders...</p> : null}
-                {!isLoadingOrders ? (
-                  <div className="row row-cols-1 row-cols-lg-2 g-3">
-                    {orders.map((order) => (
-                      <article key={order.orderNumber} className="col"><div className="card h-100 p-3 d-grid gap-2">
-                        <div className="d-flex flex-wrap gap-2 align-items-center justify-content-between">
-                          <p className="mb-0 fw-bold">Order {order.orderNumber}</p>
-                          <div className="d-flex align-items-center gap-2 ms-auto">
-                            <p className="mb-0 text-muted small text-nowrap">{formatRelativeAge(order.createdAt)}</p>
-                            <span className="badge rounded-pill bg-light text-dark border">
-                              {getOrderKindLabel(order.orderKind)}
-                            </span>
-                            {order.customerConfirmedAt ? (
-                              <span className="badge rounded-circle bg-success-subtle text-success">
-                                ✓
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                        <p className="mb-0 text-muted">{order.customerName} · {order.categoryName}</p>
-                        <p className="mb-0 text-muted small">{order.customerEmail}</p>
-                        <p className="mb-0 text-muted">Status: {order.status}</p>
-                        {order.amountCents !== null ? <p className="mb-0 text-muted">Amount: {(order.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</p> : null}
-                        {order.canOpen ? <button className="btn btn-primary btn-sm" type="button" onClick={() => onOpenOrder(order.orderNumber)}>Open order</button> : null}
-                      </div></article>
-                    ))}
-                  </div>
-                ) : null}
-                <div className="d-flex flex-wrap gap-2 align-items-center justify-content-center">
-                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage === 1} onClick={() => setOrdersPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
-                  <p className="text-muted mb-0">Page {ordersPage} of {totalPages}</p>
-                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage >= totalPages} onClick={() => setOrdersPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
+                <div className="d-inline-flex align-items-center">
+                  <span>Customer Reviews</span>
+                  <span className="badge rounded-pill bg-light text-dark border ms-2">{reviewsTotal}</span>
+                  {reviewsError ? <span className="ms-2 text-danger small fw-normal">{reviewsError}</span> : null}
                 </div>
-              </div>
-            </details>
-
-            <details className="card overflow-hidden">
-              <summary className="p-3 fw-bold d-flex flex-wrap align-items-center gap-2">
-                <span>Customer Reviews</span>
-                <span className="badge rounded-pill bg-light text-dark border">{reviewsTotal}</span>
-                {reviewsError ? <span className="text-danger small fw-normal">{reviewsError}</span> : null}
               </summary>
               <div className="p-3 border-top d-grid gap-3">
                 {isLoadingReviews ? <p className="text-muted mb-0">Loading reviews...</p> : null}
                 {!isLoadingReviews && !reviews.length ? <p className="text-muted mb-0">No reviews yet.</p> : null}
                 {!isLoadingReviews ? reviews.map((review) => (
-                  <article key={review.id} className="card p-3 d-grid gap-2">
+                  <article key={review.id} className="card p-3 gap-2">
                     <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
                       <div className="d-flex flex-wrap align-items-center gap-2">
                         <span className="badge rounded-pill bg-light text-dark border">Review #{review.id}</span>
-                        <span className="badge rounded-pill bg-light text-dark border">{getReviewOrderKindLabel(review.orderKind)}</span>
+
                         <span className="text-warning" aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>
                       </div>
-                      <span className="text-muted small">Submitted {formatReviewDate(review.createdAt)}</span>
+                      <span className="text-muted small">{formatReviewDate(review.createdAt)}</span>
                     </div>
                     <p className="mb-0 small"><strong>Customer:</strong> {review.customerEmail}</p>
                     <p className="mb-0" style={{ whiteSpace: "pre-wrap" }}>{review.body}</p>
                     <div className="row row-cols-1 row-cols-md-2 g-2 small">
-                      <p className="col mb-0"><strong>Original order:</strong> {review.orderNumber}</p>
                       <p className="col mb-0"><strong>Reward awarded:</strong> {review.discountAwarded ? "Yes" : "No"}</p>
                       <p className="col mb-0"><strong>Reward code:</strong> {review.discountCode || "None"}</p>
-                      <p className="col mb-0"><strong>Stripe promotion ID:</strong> {review.stripePromotionCodeId || "None"}</p>
                       <p className="col mb-0"><strong>Redeemed order:</strong> {review.discountRedeemedOrderNumber || "Not redeemed"}</p>
-                      <p className="col mb-0"><strong>Redeemed at:</strong> {formatReviewDate(review.discountRedeemedAt)}</p>
-                      <p className="col mb-0"><strong>Last updated:</strong> {formatReviewDate(review.updatedAt)}</p>
                     </div>
-                    <div><button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onOpenOrder(review.orderNumber)}>Open order</button></div>
+                    <button className="btn btn-primary btn-sm" type="button" onClick={() => onOpenOrder(review.orderNumber)}>Open order</button>
                   </article>
                 )) : null}
                 {!isLoadingReviews && reviewsTotalPages > 1 ? <div className="d-flex flex-wrap align-items-center gap-2">
