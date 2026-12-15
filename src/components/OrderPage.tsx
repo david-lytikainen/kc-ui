@@ -1,5 +1,4 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import BootstrapModal from "bootstrap/js/dist/modal";
+import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Order, orderApi } from "../api";
 
 type OrderPageProps = {
@@ -45,14 +44,21 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const [commentSubmitError, setCommentSubmitError] = useState("");
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [pendingEmailCommentIds, setPendingEmailCommentIds] = useState<number[]>([]);
+  const [emailSentFeedbackIds, setEmailSentFeedbackIds] = useState<number[]>([]);
+  const emailFeedbackTimers = useRef(new Map<number, number>());
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [confirmingDeleteCommentId, setConfirmingDeleteCommentId] = useState<number | null>(null);
   const [editingBody, setEditingBody] = useState("");
+  const [commentsOpen, setCommentsOpen] = useState(() => window.location.hash.startsWith("#comment-"));
+  const commentList = useRef<HTMLDivElement>(null);
+  const hasScrolledComments = useRef(false);
   const [quoteItems, setQuoteItems] = useState<QuoteDraftItem[]>([{ label: "", amount: "" }]);
-  const dialog = useRef<HTMLDivElement>(null);
-  const bootstrapModal = useRef<BootstrapModal | null>(null);
-  const savingRef = useRef(false);
+  const editorDialog = useRef<HTMLDialogElement>(null);
+  const imageDialog = useRef<HTMLDialogElement>(null);
+  const [selectedImage, setSelectedImage] = useState<{ id: number; fileName: string; fileUrl: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [trackingLink, setTrackingLink] = useState("");
+  const [isConfirmingDelivered, setIsConfirmingDelivered] = useState(false);
   const [isConfirmingReceived, setIsConfirmingReceived] = useState(false);
   const [reviewRating, setReviewRating] = useState("5");
   const [reviewBody, setReviewBody] = useState("");
@@ -64,25 +70,11 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   const isGalleryOrder = order?.orderKind === "gallery";
   const isGalleryInquiry = order?.orderKind === "gallery_inquiry";
 
-  useEffect(() => {
-    if (!viewerIsAdmin || !dialog.current) return;
-    const element = dialog.current;
-    const modal = new BootstrapModal(element);
-    const preventHideWhileSaving = (event: Event) => { if (savingRef.current) event.preventDefault(); };
-    element.addEventListener("hide.bs.modal", preventHideWhileSaving);
-    bootstrapModal.current = modal;
-    return () => {
-      element.removeEventListener("hide.bs.modal", preventHideWhileSaving);
-      modal.dispose();
-      bootstrapModal.current = null;
-    };
-  }, [viewerIsAdmin]);
-
   const applyOrder = (nextOrder: Order) => {
     setOrder(nextOrder);
     setPendingEmailCommentIds((current) => current.filter((commentId) => {
       const comment = nextOrder.comments.find((entry) => entry.id === commentId);
-      return Boolean(comment) && !comment?.emailSentAt && !comment?.emailError;
+      return Boolean(comment) && !comment?.emailError;
     }));
 
   };
@@ -121,9 +113,10 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
 
     async function confirmPayment() {
       try {
-        applyOrder(await orderApi.confirmCheckout(orderNumber, sessionId));
+        const nextOrder = await orderApi.confirmCheckout(orderNumber, sessionId);
+        applyOrder(nextOrder);
         setMessage("Payment confirmed.");
-        window.history.replaceState({}, "", `/order/${orderNumber}`);
+        window.history.replaceState({}, "", `/order/${nextOrder.orderNumber}${window.location.hash}`);
       } catch (nextError) {
         setError(nextError instanceof Error ? nextError.message : "Unable to confirm payment.");
       }
@@ -154,9 +147,54 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
     return () => window.clearTimeout(timeoutId);
   }, [pendingEmailCommentIds, reloadOrder]);
 
+  useEffect(() => {
+    if (!order) return;
+    const newlySentIds = pendingEmailCommentIds.filter((id) =>
+      order.comments.some((comment) => comment.id === id && comment.emailSentAt) && !emailFeedbackTimers.current.has(id)
+    );
+    if (!newlySentIds.length) return;
+
+    setEmailSentFeedbackIds((current) => [...current, ...newlySentIds]);
+    newlySentIds.forEach((id) => {
+      const timeoutId = window.setTimeout(() => {
+        setEmailSentFeedbackIds((current) => current.filter((currentId) => currentId !== id));
+        emailFeedbackTimers.current.delete(id);
+      }, 5000);
+      emailFeedbackTimers.current.set(id, timeoutId);
+    });
+    setPendingEmailCommentIds((current) => current.filter((id) => !newlySentIds.includes(id)));
+  }, [order, pendingEmailCommentIds]);
+
+  useEffect(() => () => {
+    emailFeedbackTimers.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
+  }, []);
+
   const ownRole = viewerIsAdmin ? "admin" : "customer";
 
-  const editableCommentIds = new Set((order?.comments ?? []).filter((comment) => comment.authorRole === ownRole).map((comment) => comment.id));
+  const comments = order?.comments ?? [];
+  const lastComment = comments[comments.length - 1];
+  const lastCommentId = lastComment?.id;
+  const lastOwnCommentId = lastComment?.authorRole === ownRole && lastComment.id > 0 ? lastComment.id : null;
+  const showComments = !isGalleryOrder || !order?.paymentPending;
+
+  useEffect(() => {
+    if (editingCommentId !== null && editingCommentId !== lastOwnCommentId) {
+      setEditingCommentId(null);
+      setEditingBody("");
+    }
+    if (confirmingDeleteCommentId !== null && confirmingDeleteCommentId !== lastOwnCommentId) {
+      setConfirmingDeleteCommentId(null);
+    }
+  }, [lastOwnCommentId, editingCommentId, confirmingDeleteCommentId]);
+
+  useLayoutEffect(() => {
+    const list = commentList.current;
+    if (!commentsOpen || !list) return;
+
+    const linkedComment = hasScrolledComments.current ? null : document.getElementById(window.location.hash.slice(1));
+    list.scrollTop = linkedComment && list.contains(linkedComment) ? linkedComment.offsetTop : list.scrollHeight;
+    hasScrolledComments.current = true;
+  }, [commentsOpen, isLoading, showComments, lastCommentId, editingCommentId, confirmingDeleteCommentId]);
 
   const handleCommentSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -201,6 +239,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   };
 
   const handleCommentSave = async (commentId: number) => {
+    if (commentId !== lastOwnCommentId) return;
     try {
       clearFeedback();
       await orderApi.updateComment(orderNumber, commentId, editingBody, authToken);
@@ -214,9 +253,11 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
   };
 
   const handleCommentDelete = async (commentId: number) => {
+    if (commentId !== lastOwnCommentId) return;
     try {
       clearFeedback();
       await orderApi.deleteComment(orderNumber, commentId, authToken);
+      setConfirmingDeleteCommentId(null);
       await reloadOrder();
       setMessage("Comment deleted.");
     } catch (nextError) {
@@ -242,8 +283,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
         throw new Error("Each quote row needs a description and amount.");
       }
       const nextOrder = await orderApi.setQuote(token, orderNumber, items);
-      savingRef.current = false;
-      bootstrapModal.current?.hide();
+      editorDialog.current?.close();
       applyOrder(nextOrder);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to save quote.");
@@ -254,11 +294,21 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
     try {
       clearFeedback();
       const nextOrder = await orderApi.updateStatus(token, orderNumber, status, trackingLink);
-      savingRef.current = false;
-      bootstrapModal.current?.hide();
+      editorDialog.current?.close();
       applyOrder(nextOrder);
+      if (status === "Delivered") setIsConfirmingDelivered(false);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to update status.");
+    }
+  };
+
+  const handleMarkDelivered = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await handleStatusUpdate("Delivered");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -322,21 +372,50 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
     clearFeedback();
     setTrackingLink("");
     setQuoteItems([{ label: "", amount: "" }]);
-    bootstrapModal.current?.show();
+    editorDialog.current?.showModal();
+  }
+
+  function openImage(file: { id: number; fileName: string; fileUrl: string }) {
+    setSelectedImage(file);
+    imageDialog.current?.showModal();
+  }
+
+  function moveImage(direction: -1 | 1) {
+    if (!selectedImage || !order || !order.files.length) return;
+    const currentIndex = order.files.findIndex(file => file.id === selectedImage.id);
+    const nextIndex = (currentIndex + direction + order.files.length) % order.files.length;
+    setSelectedImage(order.files[nextIndex]);
   }
 
   return (
-    <section className="order-wizard mx-auto d-grid gap-4">
+    <section className="order-wizard mx-auto d-grid">
       <ol className="order-steps">
         {steps.map((step, index) => <li key={step} className={index <= current ? "reached" : ""}>
           <span className="step-dot" />{step}
         </li>)}
       </ol>
-      <h2 className="mb-0">{order.categoryName} for {order.customerName}</h2>
-      {viewerIsAdmin && (quoting || shipping) && <div><button className="btn btn-primary" onClick={openEditor}>{quoting ? "Quote" : "Shipped"}</button></div>}
-      {viewerIsAdmin && stage === "Shipped" && <div><button className="btn btn-primary" onClick={() => void handleStatusUpdate("Delivered")}>Delivered</button></div>}
-      {order.trackingLink && <a href={order.trackingLink} target="_blank" rel="noreferrer">Track your shipment</a>}
-      {order.quoteAmountCents !== null && <div className="position-relative">
+      <h2 className="mb-0 mt-5">{order.categoryName} for {order.customerName}</h2>
+      <div className="text-muted small">Order {order.orderNumber}</div>
+      <div className="text-muted small mb-3">{order.customerEmail} • {order.customerPhone}</div>
+
+      {viewerIsAdmin && (quoting || shipping) && <div className={`${shipping ? 'mb-3' : ''}`}><button className="btn btn-primary w-100" disabled={saving} onClick={openEditor}>{quoting ? "Quote" : "Mark as Shipped"}</button></div>}
+      {viewerIsAdmin && stage === "Shipped" && (
+        <div className="mb-3">
+          {isConfirmingDelivered ? (
+            <div className="d-flex flex-wrap gap-2 align-items-center">
+              <span className="small">Mark this order as delivered?</span>
+              <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void handleMarkDelivered()}>
+                {saving ? "Saving..." : "Mark as Delivered"}
+              </button>
+              <button className="btn btn-outline-secondary" type="button" disabled={saving} onClick={() => setIsConfirmingDelivered(false)}>Cancel</button>
+            </div>
+          ) : <button className="btn btn-primary w-100" type="button" onClick={() => setIsConfirmingDelivered(true)}>Mark as Delivered</button>}
+        </div>
+      )}
+      {order.trackingLink && <a className="mb-3" href={order.trackingLink} target="_blank" rel="noreferrer">Track your shipment</a>}
+      
+      {order.quoteAmountCents !== null && 
+      <div className="position-relative">
         <details key={stage} open={stage === "Payment" || isGalleryInquiry}>
           <summary className="h3"><span>{formatCurrency(order.payableAmountCents ?? order.quoteAmountCents)}</span>
             {paid && <small className="badge border text-success ms-3 fs-6">Paid</small>}
@@ -346,75 +425,135 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
             <div className="quote-line" key={item.id}><span>{item.label}</span><span>{formatCurrency(item.amountCents)}</span></div>)}
           {order.appliedReviewDiscountCents > 0 && <p>Review discount: -{formatCurrency(order.appliedReviewDiscountCents)}</p>}
         </details>
-        {canPay && <p className="small text-body-secondary mb-0">{order.reviewDiscountAvailable ? "Your unused 10% review reward will be applied automatically in Stripe Checkout." : "Enter a 10% review reward code in Stripe Checkout when you have one."}</p>}
+        {canPay && <p className="small text-body-secondary mb-0">{order.reviewDiscountAvailable ? "Your unused 10% review reward will be applied automatically in Stripe Checkout." : ""}</p>}
       </div>}
-      {order.instructions && <p className="mb-0">{order.instructions}</p>}
+
+      <div className="card p-3 mt-3">
+        <div className="fw-bold">Customer Instructions</div>
+        <div className="text-muted">Size: {order.size}</div>
+        {order.instructions && <p className="mb-0">{order.instructions}</p>}
+      </div>
       {order.paymentPending && <p>Payment is processing.</p>}
-      <details><summary>Images</summary>
-        {order.files.length ? order.files.map(file => <a key={file.id} href={file.fileUrl} target="_blank" rel="noreferrer" className="d-block my-2">
-          <img src={file.fileUrl} alt={file.fileName} className="img-fluid" style={{ maxHeight: "70vh" }} /></a>) : <p>No images attached.</p>}
-      </details>
-      {viewerIsAdmin && <div className="modal fade order-modal" ref={dialog} tabIndex={-1} aria-labelledby="orderEditorLabel" aria-hidden="true">
-        <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable" style={{ maxWidth: "28rem" }}>
-        <form className="modal-content" onSubmit={async event => {
-          event.preventDefault();
-          savingRef.current = true;
-          setSaving(true);
-          try { await (quoting ? handleQuote() : handleStatusUpdate("Shipped")); } finally { savingRef.current = false; setSaving(false); }
-        }}>
-          <div className="modal-header">
-            <h2 className="modal-title fs-5" id="orderEditorLabel">{quoting ? "Quote" : "Shipping"}</h2>
-            <button className="btn-close" type="button" aria-label="Close" disabled={saving} onClick={() => bootstrapModal.current?.hide()} />
-          </div>
-          <div className="modal-body d-grid gap-3">
-          {quoting ? <>
-            {quoteItems.map((item, index) => <div key={index} className="input-group">
-              <input className="form-control" placeholder="Item" required maxLength={255} value={item.label} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,label:e.target.value} : row))}/>
-              <span className="input-group-text">$</span>
-              <input className="form-control" type="number" min="0" step=".01" required placeholder="0" value={item.amount} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,amount:e.target.value} : row))}/>
-            </div>)}
-            <button className="btn btn-outline-secondary" type="button" disabled={!canAddQuoteItem} onClick={() => setQuoteItems(items => [...items,{label:"",amount:""}])}>+</button>
-          </> : <label>Tracking Link<input required className="form-control" type="url" pattern="https?://.+" value={trackingLink} onChange={e => setTrackingLink(e.target.value)} /></label>}
-          {error && <p className="text-danger">{error}</p>}
-          </div>
-          <div className="modal-footer">
-          <button className="btn btn-outline-secondary" type="button" disabled={saving} onClick={() => bootstrapModal.current?.hide()}>Cancel</button>
-          <button className="btn btn-primary" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Shipped"}</button>
-          </div>
-        </form>
+      
+      <details className="card mt-3"><summary className="p-3 fw-bold">Images</summary>
+        <div className="px-3 pb-3">
+          {order.files.length ? <div className="d-flex gap-2 overflow-auto" aria-label="Order images">
+            {order.files.map(file => <button key={file.id} type="button" className="p-0 flex-shrink-0 border rounded bg-white" onClick={() => openImage(file)} aria-label={`View ${file.fileName}`} style={{ width: 112, height: 88, overflow: "hidden" }}>
+              <img src={file.fileUrl} alt={file.fileName} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
+            </button>)}
+          </div> : <p className="mb-0">No images attached.</p>}
         </div>
-      </div>}
-      {(!isGalleryOrder || !order.paymentPending) && <details open={window.location.hash.startsWith("#comment-")}><summary>Comments</summary><div className="d-grid gap-3 mt-3">
-        {order.comments.map((comment) => (
-          <article key={comment.id} id={`comment-${comment.id}`} style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--line)", borderRadius: 8, background: comment.authorRole === "admin" ? "var(--bg-navbar)" : "var(--bg-panel)" }}>
-            <p style={{ margin: 0, fontWeight: 700 }}>{comment.authorRole === "admin" ? "Admin" : "Customer"} comment</p>
-            <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.85rem" }}>{new Date(comment.updatedAt).toLocaleString()}</p>
-            {editingCommentId === comment.id ? (
-              <div style={{ display: "grid", gap: 8 }}>
-                <textarea value={editingBody} onChange={(event) => setEditingBody(event.target.value)} rows={4} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "rgba(255, 253, 248, 0.94)", color: "var(--text-dark)", fontSize: "1rem", resize: "vertical" }} />
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-                  <button type="button" onClick={() => void handleCommentSave(comment.id)} style={{ border: "1px solid var(--leaf-800)", borderRadius: 8, padding: "10px 12px", background: "var(--leaf-800)", color: "var(--text-light)", fontWeight: 800 }}>Save comment</button>
-                  <button type="button" onClick={() => { setEditingCommentId(null); setEditingBody(""); }} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Cancel</button>
-                </div>
+      </details>
+      <dialog ref={imageDialog} className="image-viewer-dialog" aria-label={selectedImage?.fileName ?? "Order image"} onClick={event => { if (event.target === event.currentTarget) imageDialog.current?.close(); }}>
+        <button type="button" className="image-viewer-close" aria-label="Close" title="Close" onClick={() => imageDialog.current?.close()}><i className="fa-solid fa-xmark" aria-hidden="true" /></button>
+        {selectedImage && order.files.length > 1 && <>
+          <button type="button" className="image-viewer-arrow image-viewer-previous" aria-label="Previous" title="Previous" onClick={() => moveImage(-1)}><i className="fa-solid fa-chevron-left" aria-hidden="true" /></button>
+          <button type="button" className="image-viewer-arrow image-viewer-next" aria-label="Next" title="Next" onClick={() => moveImage(1)}><i className="fa-solid fa-chevron-right" aria-hidden="true" /></button>
+        </>}
+        {selectedImage && <img src={selectedImage.fileUrl} alt={selectedImage.fileName} />}
+      </dialog>
+      {viewerIsAdmin && (
+        <dialog className="order-modal p-0 border rounded-3 shadow" ref={editorDialog} aria-labelledby="orderEditorLabel" onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}>
+          <form className="d-grid" onSubmit={async (event) => {
+            event.preventDefault();
+            if (saving) return;
+            setSaving(true);
+            try {
+              await (quoting ? handleQuote() : handleStatusUpdate("Shipped"));
+            } finally {
+              setSaving(false);
+            }
+          }}>
+            <div className="d-flex align-items-center justify-content-between gap-3 p-3 border-bottom">
+              <h2 className="mb-0 fs-5" id="orderEditorLabel">{quoting ? "Quote" : "Shipping"}</h2>
+              <button className="btn-close" type="button" aria-label="Close" onClick={() => editorDialog.current?.close()} />
+            </div>
+            <div className="d-grid p-3 overflow-y-auto">
+              {quoting ? 
+                <>
+                  {quoteItems.map((item, index) => (
+                    <div key={index} className="quote-item-row d-grid">
+                      <input className="form-control" placeholder="Item" required maxLength={255} value={item.label} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,label:e.target.value} : row))} />
+                      <div className="input-group">
+                        <span className="input-group-text" aria-hidden="true">$</span>
+                        <input className="form-control" aria-label="Amount in dollars" type="number" min="0" step=".01" required placeholder="0" value={item.amount} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,amount:e.target.value} : row))} />
+                      </div>
+                    </div>
+                  ))}
+                  <button className="btn btn-outline-secondary" type="button" disabled={!canAddQuoteItem} onClick={() => setQuoteItems(items => [...items,{label:"",amount:""}])}>+ Add</button>
+                </> : 
+                <label>Tracking Link<input required className="form-control" type="url" pattern="https?://.+" value={trackingLink} onChange={e => setTrackingLink(e.target.value)} /></label>}
+              {error && <p className="mb-0 text-danger">{error}</p>}
+            </div>
+            <div className="d-flex justify-content-center p-1 mb-2">
+              <button className="btn btn-primary" type="submit" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Mark as Shipped"}</button>
+            </div>
+          </form>
+        </dialog>
+      )}
+
+      {showComments &&
+      <details className="card mt-3" open={commentsOpen} onToggle={(event) => setCommentsOpen(event.currentTarget.open)}>
+        <summary className="p-3 fw-bold">Comments</summary>
+        <div className="d-grid gap-3 p-3">
+          {comments.length > 0 && (
+            <div ref={commentList} className="order-comment-list position-relative overflow-y-auto" tabIndex={0} role="region" aria-label="Comment history">
+              <div className="d-grid gap-3">
+                {comments.map((comment) => {
+                  const canChangeComment = comment.id === lastOwnCommentId;
+                  const isEditing = canChangeComment && editingCommentId === comment.id;
+                  const isConfirmingDelete = canChangeComment && confirmingDeleteCommentId === comment.id;
+
+                  return (
+                    <article key={comment.id} id={`comment-${comment.id}`} className={`card p-3 gap-2 ${comment.authorRole === "admin" ? "bg-light" : ""}`}>
+                      <div className="d-flex justify-content-between">
+                        <div className="mb-0 fw-bold">{comment.authorRole === "admin" ? "Kyra" : order.customerName}</div>
+                        <div className="mb-0 small text-body-secondary">{new Date(comment.updatedAt).toLocaleString()}</div>
+                      </div>
+                      {isEditing ? (
+                        <div className="d-grid gap-2">
+                          <textarea className="form-control" value={editingBody} onChange={(event) => setEditingBody(event.target.value)} rows={4} />
+                          <div className="d-flex flex-wrap gap-2 align-items-center">
+                            <button className="btn btn-primary" type="button" onClick={() => void handleCommentSave(comment.id)}>Save comment</button>
+                            <button className="btn btn-outline-secondary" type="button" onClick={() => { setEditingCommentId(null); setEditingBody(""); }}>Cancel</button>
+                          </div>
+                        </div>
+                      ) : <p className="mb-0 text-break">{comment.body}</p>}
+                      {comment.emailError && <p className="mb-0 small text-danger">{comment.emailError}</p>}
+                      {comment.id < 0 && <p className="mb-0 small text-body-secondary">Saving...</p>}
+                      {isConfirmingDelete && (
+                        <div className="d-flex flex-wrap gap-2 align-items-center">
+                          <span className="small">Delete comment?</span>
+                          <button className="btn btn-danger" type="button" onClick={() => void handleCommentDelete(comment.id)}>Delete</button>
+                          <button className="btn btn-outline-secondary" type="button" onClick={() => setConfirmingDeleteCommentId(null)}>Cancel</button>
+                        </div>
+                      )}
+                      {canChangeComment && !isEditing && !isConfirmingDelete && (
+                        <div className="d-flex gap-2 align-items-center">
+                          <button className="btn btn-outline-primary" type="button" aria-label="Edit comment" onClick={() => { setEditingCommentId(comment.id); setEditingBody(comment.body); }}>
+                            <i className="fa-solid fa-pencil" aria-hidden="true" />
+                          </button>
+                          <button className="btn btn-outline-danger" type="button" aria-label="Delete comment" onClick={() => setConfirmingDeleteCommentId(comment.id)}>
+                            <i className="fa-solid fa-trash-can" aria-hidden="true" />
+                          </button>
+                          {emailSentFeedbackIds.includes(comment.id) && <p className="mb-0 small text-body-secondary">Email has been sent.</p>}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
-            ) : <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.5 }}>{comment.body}</p>}
-            {"emailError" in comment && comment.emailError ? <p style={{ margin: 0, color: "var(--danger)", fontSize: "0.85rem" }}>{comment.emailError}</p> : null}
-            {"emailSentAt" in comment && comment.emailSentAt ? <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.85rem" }}>Email has been sent.</p> : null}
-            {comment.id < 0 ? <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.85rem" }}>Saving...</p> : null}
-            {comment.id > 0 && editableCommentIds.has(comment.id) && editingCommentId !== comment.id ? (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-                <button type="button" onClick={() => { setEditingCommentId(comment.id); setEditingBody(comment.body); }} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--text-dark)", fontWeight: 800 }}>Edit</button>
-                <button type="button" onClick={() => void handleCommentDelete(comment.id)} style={{ border: "1px solid rgba(63, 95, 72, 0.34)", borderRadius: 8, padding: "10px 12px", background: "rgba(255, 253, 248, 0.82)", color: "var(--danger)", fontWeight: 800 }}>Delete</button>
-              </div>
-            ) : null}
-          </article>
-        ))}
-        <form onSubmit={handleCommentSubmit} style={{ display: "grid", gap: 12 }}>
-          <textarea value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder={viewerIsAdmin ? "Add an admin comment" : "Add a customer comment"} rows={4} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "rgba(255, 253, 248, 0.94)", color: "var(--text-dark)", fontSize: "1rem", resize: "vertical" }} />
-          {commentSubmitError ? <p style={{ margin: 0, color: "var(--danger)", fontSize: "0.9rem" }}>{commentSubmitError}</p> : null}
-          <button type="submit" disabled={isSubmittingComment} style={{ border: "1px solid var(--leaf-800)", borderRadius: 8, padding: "14px 16px", background: "var(--leaf-800)", color: "var(--text-light)", fontWeight: 800, boxShadow: "0 12px 28px rgba(31, 51, 40, 0.18)" }}>{isSubmittingComment ? "Posting..." : "Add comment"}</button>
-        </form>
-      </div></details>}
+            </div>
+          )}
+          <form onSubmit={handleCommentSubmit} className="d-grid">
+            <textarea className="form-control" value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="Add a comment" rows={2} />
+            {commentSubmitError ? <p className="mb-0 text-danger small">{commentSubmitError}</p> : null}
+            <button className="btn btn-primary" type="submit" disabled={isSubmittingComment}>{isSubmittingComment ? "Posting..." : "Add comment"}</button>
+          </form>
+        </div>
+      </details>}
 
       {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
         <section style={{ display: "grid", gap: 12, padding: 16, border: "1px solid var(--line)", borderRadius: 8, background: "var(--bg-panel)", boxShadow: "0 10px 30px rgba(31, 51, 40, 0.08)" }}>
@@ -432,7 +571,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
               </p>
               <label style={{ display: "grid", gap: 6 }}>
                 <span style={{ color: "var(--muted)" }}>Stars</span>
-                <select value={reviewRating} onChange={(event) => setReviewRating(event.target.value)} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "rgba(255, 253, 248, 0.94)", color: "var(--text-dark)", fontSize: "1rem" }}>
+                <select value={reviewRating} onChange={(event) => setReviewRating(event.target.value)} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "#fff", color: "var(--text-dark)", fontSize: "1rem" }}>
                   <option value="5">5 stars</option>
                   <option value="4">4 stars</option>
                   <option value="3">3 stars</option>
@@ -440,7 +579,7 @@ export default function OrderPage({ orderNumber, token }: OrderPageProps) {
                   <option value="1">1 star</option>
                 </select>
               </label>
-              <textarea value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={4} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "rgba(255, 253, 248, 0.94)", color: "var(--text-dark)", fontSize: "1rem", resize: "vertical" }} />
+              <textarea value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={4} style={{ width: "100%", padding: 14, border: "1px solid rgba(63, 95, 72, 0.28)", borderRadius: 8, background: "#fff", color: "var(--text-dark)", fontSize: "1rem", resize: "vertical" }} />
               {reviewError ? <p style={{ margin: 0, color: "var(--danger)", fontSize: "0.9rem" }}>{reviewError}</p> : null}
               <button type="submit" disabled={isSubmittingReview} style={{ border: "1px solid var(--leaf-800)", borderRadius: 8, padding: "14px 16px", background: "var(--leaf-800)", color: "var(--text-light)", fontWeight: 800, boxShadow: "0 12px 28px rgba(31, 51, 40, 0.18)" }}>{isSubmittingReview ? "Submitting..." : "Submit review"}</button>
             </form>

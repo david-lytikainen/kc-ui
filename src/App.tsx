@@ -30,7 +30,7 @@ function parseRoute(): { view: AppView; orderNumber: string; galleryItemId: numb
     return { view: "gallery_item", orderNumber: "", galleryItemId: Number(galleryMatch[1]) };
   }
 
-  const match = pathname.match(/^\/order\/(\d{6})\/?$/);
+  const match = pathname.match(/^\/order\/(KC-[0-9]{9}|[0-9]{6})\/?$/);
   if (match) {
     return { view: "order", orderNumber: match[1], galleryItemId: null };
   }
@@ -156,10 +156,6 @@ export default function App() {
             <section className="hero rounded-bottom-4 d-flex align-items-end">
               <div className="text-light p-4 p-md-5">
                 <h1 className="hero-title">Kyra&apos;s Creations</h1>
-                <div className="d-flex flex-wrap align-items-center gap-2">
-                  <button className="btn btn-primary" type="button" onClick={showHome}>Request a commission</button>
-                  <button className="btn btn-outline-light" type="button" onClick={showFullGallery}>View gallery</button>
-                </div>
               </div>
             </section>
             <div>

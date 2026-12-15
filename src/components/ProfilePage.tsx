@@ -324,19 +324,12 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
 
   return (
     <section className="d-grid gap-3">
-      <div>
-        <h3 className="h2 mb-0">Profile</h3>
-      </div>
-      <div className="card p-3 d-grid gap-2">
-        <p className="text-muted mb-0">Name: {user.name}</p>
-        <p className="text-muted mb-0">Email: {user.email}</p>
-      </div>
 
       {user.role === "admin" ? (
         <>
           <section>
             <div>
-              <h3 className="mb-2">Admin Tools</h3>
+              <h3 className="mt-3 mb-3">Admin Tools</h3>
             </div>
 
             <details open={isEditing} className="card overflow-hidden">
@@ -384,15 +377,15 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                       </div>
                     </div>
                   ) : null}
-                  <div className="d-flex flex-wrap gap-2">
-                    <button className="btn btn-primary" type="submit" disabled={!canSaveGallery}>{isSavingGallery ? "Saving..." : isEditing ? "Update item" : "Create item"}</button>
-                    {isEditing ? <button className="btn btn-danger" type="button" onClick={resetDraft}>Cancel edit</button> : null}
+                  <div className="d-flex justify-content-center">
+                    <button className="btn btn-primary" type="submit" disabled={!canSaveGallery}>{isSavingGallery ? "Saving..." : isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</button>
+                    {isEditing ? <button className="btn btn-danger" type="button" onClick={resetDraft}><i className="fa-solid fa-xmark"></i></button> : null}
                   </div>
                 </form>
               </div>
             </details>
 
-            <details className="card overflow-hidden">
+            <details className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
                 Existing Gallery
                 {galleryListError ? <span className="ms-2 text-danger small fw-normal">{galleryListError}</span> : null}
@@ -424,7 +417,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
               </div>
             </details>
 
-            <details className="card overflow-hidden">
+            <details className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
                 Existing Services
                 {categoryError ? <span className="ms-2 text-danger small fw-normal">{categoryError}</span> : null}
@@ -452,7 +445,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
               </div>
             </details>
 
-            <details className="card overflow-hidden">
+            <details className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
                 All Orders
                 {ordersError ? <span className="ms-2 text-danger small fw-normal">{ordersError}</span> : null}
@@ -466,10 +459,10 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                         <div className="d-flex flex-wrap gap-2 align-items-center justify-content-between">
                           <p className="mb-0 fw-bold">Order {order.orderNumber}</p>
                           <div className="d-flex align-items-center gap-2 ms-auto">
+                            <p className="mb-0 text-muted small text-nowrap">{formatRelativeAge(order.createdAt)}</p>
                             <span className="badge rounded-pill bg-light text-dark border">
                               {getOrderKindLabel(order.orderKind)}
                             </span>
-                            <p className="mb-0 text-muted small text-nowrap">{formatRelativeAge(order.createdAt)}</p>
                             {order.customerConfirmedAt ? (
                               <span className="badge rounded-circle bg-success-subtle text-success">
                                 ✓
@@ -486,7 +479,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                     ))}
                   </div>
                 ) : null}
-                <div className="d-flex flex-wrap gap-2 align-items-center">
+                <div className="d-flex flex-wrap gap-2 align-items-center justify-content-center">
                   <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage === 1} onClick={() => setOrdersPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
                   <p className="text-muted mb-0">Page {ordersPage} of {totalPages}</p>
                   <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage >= totalPages} onClick={() => setOrdersPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
@@ -497,7 +490,6 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
         </>
       ) : null}
 
-      <button className="w-25 btn btn-light" type="button" onClick={onLogout}>Logout</button>
     </section>
   );
 }
