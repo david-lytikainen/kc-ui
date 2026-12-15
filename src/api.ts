@@ -147,6 +147,29 @@ export type PaginatedOrders = {
   total: number;
 };
 
+export type AdminReview = {
+  id: number;
+  orderNumber: string;
+  orderKind: string;
+  customerEmail: string;
+  rating: number;
+  body: string;
+  discountAwarded: boolean;
+  discountCode: string | null;
+  stripePromotionCodeId: string | null;
+  discountRedeemedOrderNumber: string | null;
+  discountRedeemedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PaginatedReviews = {
+  items: AdminReview[];
+  page: number;
+  pageSize: number;
+  total: number;
+};
+
 export type CommissionDraft = {
   customerName: string;
   customerEmail: string;
@@ -252,4 +275,8 @@ export const orderApi = {
   listAdmin: (token: string, page: number) => request<PaginatedOrders>(`/admin/orders?page=${page}&page_size=10`, { method: "GET" }, token),
   setQuote: (token: string, orderNumber: string, items: { label: string; amount: string }[]) => request<Order>(`/admin/orders/${orderNumber}/quote`, { method: "POST", body: JSON.stringify({ items }) }, token),
   updateStatus: (token: string, orderNumber: string, status: string, trackingLink?: string) => request<Order>(`/admin/orders/${orderNumber}/status`, { method: "POST", body: JSON.stringify({ status, trackingLink }) }, token),
+};
+
+export const reviewApi = {
+  listAdmin: (token: string, page: number) => request<PaginatedReviews>(`/admin/reviews?page=${page}&page_size=10`, { method: "GET" }, token),
 };

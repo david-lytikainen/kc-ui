@@ -1,5 +1,5 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import { Category, categoryApi, GalleryDraft, galleryApi, GalleryItem, orderApi, OrderSummary, User } from "../api";
+import { AdminReview, Category, categoryApi, GalleryDraft, galleryApi, GalleryItem, orderApi, OrderSummary, reviewApi, User } from "../api";
 
 type ProfilePageProps = {
   token: string;
@@ -47,6 +47,18 @@ function formatRelativeAge(value: string) {
   return createdAt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+function formatReviewDate(value: string | null) {
+  if (!value) {
+    return "Not redeemed";
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
+}
+
+function getReviewOrderKindLabel(orderKind: string) {
+  return { gallery: "Gallery order", gallery_inquiry: "Gallery inquiry" }[orderKind] ?? "Commission";
+}
+
 function revokeObjectUrls(images: SelectedGalleryImage[]) {
   images.forEach((image) => {
     if (image.previewUrl.startsWith("blob:")) {
@@ -78,9 +90,14 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   const [ordersTotal, setOrdersTotal] = useState(0);
   const [isLoadingOrders, setIsLoadingOrders] = useState(user.role === "admin");
   const [ordersError, setOrdersError] = useState("");
+  const [reviews, setReviews] = useState<AdminReview[]>([]);
+  const [reviewsPage, setReviewsPage] = useState(1);
+  const [reviewsTotal, setReviewsTotal] = useState(0);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(user.role === "admin");
+  const [reviewsError, setReviewsError] = useState("");
 
   useEffect(() => {
-    if (!galleryError && !galleryMessage && !galleryListError && !galleryListMessage && !categoryError && !categoryMessage && !ordersError) {
+    if (!galleryError && !galleryMessage && !galleryListError && !galleryListMessage && !categoryError && !categoryMessage && !ordersError && !reviewsError) {
       return;
     }
     const timeoutId = window.setTimeout(() => {
@@ -91,9 +108,10 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
       setCategoryError("");
       setCategoryMessage("");
       setOrdersError("");
+      setReviewsError("");
     }, 3000);
     return () => window.clearTimeout(timeoutId);
-  }, [galleryError, galleryMessage, galleryListError, galleryListMessage, categoryError, categoryMessage, ordersError]);
+  }, [galleryError, galleryMessage, galleryListError, galleryListMessage, categoryError, categoryMessage, ordersError, reviewsError]);
   useEffect(() => {
     return () => {
       revokeObjectUrls(selectedImages);
@@ -146,6 +164,28 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
 
     void loadOrders();
   }, [ordersPage, token, user.role]);
+
+  useEffect(() => {
+    if (user.role !== "admin") {
+      return;
+    }
+
+    async function loadReviews() {
+      try {
+        setIsLoadingReviews(true);
+        setReviewsError("");
+        const response = await reviewApi.listAdmin(token, reviewsPage);
+        setReviews(response.items);
+        setReviewsTotal(response.total);
+      } catch (nextError) {
+        setReviewsError(nextError instanceof Error ? nextError.message : "Unable to load reviews.");
+      } finally {
+        setIsLoadingReviews(false);
+      }
+    }
+
+    void loadReviews();
+  }, [reviewsPage, token, user.role]);
 
   const isEditing = editingId !== null;
   const orderedItems = [...items].sort((left, right) => Number(right.isPublished) - Number(left.isPublished));
@@ -302,6 +342,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   };
 
   const totalPages = Math.max(1, Math.ceil(ordersTotal / 10));
+  const reviewsTotalPages = Math.max(1, Math.ceil(reviewsTotal / 10));
   const moveEditingImage = (imageId: number, direction: -1 | 1) => {
     setEditingImageIds((current) => {
       const currentIndex = current.findIndex((id) => id === imageId);
@@ -484,6 +525,47 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                   <p className="text-muted mb-0">Page {ordersPage} of {totalPages}</p>
                   <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage >= totalPages} onClick={() => setOrdersPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
                 </div>
+              </div>
+            </details>
+
+            <details className="card overflow-hidden">
+              <summary className="p-3 fw-bold d-flex flex-wrap align-items-center gap-2">
+                <span>Customer Reviews</span>
+                <span className="badge rounded-pill bg-light text-dark border">{reviewsTotal}</span>
+                {reviewsError ? <span className="text-danger small fw-normal">{reviewsError}</span> : null}
+              </summary>
+              <div className="p-3 border-top d-grid gap-3">
+                {isLoadingReviews ? <p className="text-muted mb-0">Loading reviews...</p> : null}
+                {!isLoadingReviews && !reviews.length ? <p className="text-muted mb-0">No reviews yet.</p> : null}
+                {!isLoadingReviews ? reviews.map((review) => (
+                  <article key={review.id} className="card p-3 d-grid gap-2">
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <span className="badge rounded-pill bg-light text-dark border">Review #{review.id}</span>
+                        <span className="badge rounded-pill bg-light text-dark border">{getReviewOrderKindLabel(review.orderKind)}</span>
+                        <span className="text-warning" aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>
+                      </div>
+                      <span className="text-muted small">Submitted {formatReviewDate(review.createdAt)}</span>
+                    </div>
+                    <p className="mb-0 small"><strong>Customer:</strong> {review.customerEmail}</p>
+                    <p className="mb-0" style={{ whiteSpace: "pre-wrap" }}>{review.body}</p>
+                    <div className="row row-cols-1 row-cols-md-2 g-2 small">
+                      <p className="col mb-0"><strong>Original order:</strong> {review.orderNumber}</p>
+                      <p className="col mb-0"><strong>Reward awarded:</strong> {review.discountAwarded ? "Yes" : "No"}</p>
+                      <p className="col mb-0"><strong>Reward code:</strong> {review.discountCode || "None"}</p>
+                      <p className="col mb-0"><strong>Stripe promotion ID:</strong> {review.stripePromotionCodeId || "None"}</p>
+                      <p className="col mb-0"><strong>Redeemed order:</strong> {review.discountRedeemedOrderNumber || "Not redeemed"}</p>
+                      <p className="col mb-0"><strong>Redeemed at:</strong> {formatReviewDate(review.discountRedeemedAt)}</p>
+                      <p className="col mb-0"><strong>Last updated:</strong> {formatReviewDate(review.updatedAt)}</p>
+                    </div>
+                    <div><button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onOpenOrder(review.orderNumber)}>Open order</button></div>
+                  </article>
+                )) : null}
+                {!isLoadingReviews && reviewsTotalPages > 1 ? <div className="d-flex flex-wrap align-items-center gap-2">
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={reviewsPage === 1} onClick={() => setReviewsPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
+                  <p className="text-muted mb-0">Page {reviewsPage} of {reviewsTotalPages}</p>
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={reviewsPage >= reviewsTotalPages} onClick={() => setReviewsPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
+                </div> : null}
               </div>
             </details>
           </section>
