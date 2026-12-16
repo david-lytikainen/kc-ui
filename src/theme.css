@@ -235,10 +235,10 @@ a {
 .btn-outline-secondary {
   --bs-btn-color: var(--bootstrap-secondary);
   --bs-btn-border-color: var(--bootstrap-secondary);
-  --bs-btn-hover-bg: var(--bootstrap-secondary-hover);
-  --bs-btn-hover-border-color: var(--bootstrap-secondary-hover);
-  --bs-btn-active-bg: var(--bootstrap-secondary-hover);
-  --bs-btn-active-border-color: var(--bootstrap-secondary-hover);
+  --bs-btn-hover-bg: var(--bootstrap-secondary);
+  --bs-btn-hover-border-color: var(--bootstrap-secondary);
+  --bs-btn-active-bg: var(--bootstrap-secondary);
+  --bs-btn-active-border-color: var(--bootstrap-secondary);
 }
 
 .btn-outline-success {

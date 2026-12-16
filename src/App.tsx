@@ -166,7 +166,7 @@ export default function App() {
             </div>
           </div>
         ) : null}
-        {view === "gallery" ? <GalleryPage onOpenItem={openGalleryItem} onOpenOrder={openOrder} /> : null}
+        {view === "gallery" ? <GalleryPage onOpenItem={openGalleryItem} onOpenOrder={openOrder} onBackToHome={showHome} /> : null}
         {view === "gallery_item" && galleryItemId !== null ? <GalleryItemPage itemId={galleryItemId} onBackToGallery={showFullGallery} onOpenOrder={openOrder} /> : null}
         {view === "login" || (view === "profile" && (!user || !token)) ? <AuthPanel onAuthed={handleAuthed} /> : null}
         {view === "profile" && user && token ? <ProfilePage token={token} user={user} onGalleryChanged={() => setGalleryRefreshToken((current) => current + 1)} onOpenOrder={openOrder} onLogout={handleLogout} /> : null}

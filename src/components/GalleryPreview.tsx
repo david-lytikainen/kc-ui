@@ -11,6 +11,7 @@ type GalleryPreviewProps = {
   onOpenItem?: (itemId: number) => void;
   onOpenOrder: (orderNumber: string) => void;
   onOpenFullGallery?: () => void;
+  onBackToHome?: () => void;
 };
 
 
@@ -22,7 +23,7 @@ function getItemsPerSlide() {
 }
 
 
-export default function GalleryPreview({ mode = "preview", refreshToken = 0, onOpenFullGallery, onOpenItem, onOpenOrder }: GalleryPreviewProps) {
+export default function GalleryPreview({ mode = "preview", refreshToken = 0, onOpenFullGallery, onOpenItem, onOpenOrder, onBackToHome }: GalleryPreviewProps) {
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -138,37 +139,62 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
   // }, [items.length, itemsPerSlide, mode, slideCount]);
 
   return (
-    <section id="gallery" className="row g-3">
-      <div className="col-12">
-        <h2 className="h2 mb-0">Gallery</h2>
+    <section id="gallery" className="g-2">
+
+      {mode !== "preview" && onBackToHome ? 
+      <button className="btn btn-outline-secondary me-auto mb-4" type="button" onClick={onBackToHome}>
+        <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Home
+      </button>
+      : null}
+
+      <div className="d-flex align-items-start gap-4 mb-2">
+        <h2>Gallery</h2>
+        {mode === "preview" && onOpenFullGallery ? <button className="btn btn-outline-primary text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null}
       </div>
+
+
       {isLoading ? <p className="text-muted">Loading gallery...</p> : null}
       {error ? <p className="text-danger">{error}</p> : null}
       {!isLoading && !error && items.length === 0 ? <p className="text-muted">No gallery items are published yet.</p> : null}
+
+
       {!isLoading && !error && items.length > 0 ? (
-        <div className="col-12 d-grid gap-3">
-          <div className={mode === "full" ? "row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3" : "row g-3"}>
-          {visibleItems.map((item) => (
-            <article key={item.id} className={mode === "full" ? "col" : itemsPerSlide === 1 ? "col-12" : "col-12 col-md-4"}>
-              <div className="card h-100 overflow-hidden">
+      <div className="col-12">
+        <div className="row g-3">
+        {visibleItems.map((item) => (
+          <article className={mode === "full" ? "col-12 col-md-6 col-lg-4" : itemsPerSlide === 1 ? "col-12" : "col-12 col-md-4"} key={item.id}>
+            <div className="card h-100 overflow-hidden">
               <button className="p-0 border-0 bg-transparent" type="button" onClick={() => onOpenItem?.(item.id)}>
                 <img className="gallery-cover" src={item.imageUrl} alt={item.title} />
               </button>
-              <div className="card-body d-grid gap-2">
-                <button className="btn btn-link p-0 text-start text-decoration-none fw-bold" type="button" onClick={() => onOpenItem?.(item.id)}>{item.title}</button>
-                <p className="card-text text-muted mb-0">{item.description}</p>
-                {item.priceCents !== null ? (
+              
+
+              <div className="p-3">
+                <div className="d-flex justify-content-between">
+                  <button className="btn btn-link text-secondary p-0 text-start text-decoration-none fw-bold" type="button" onClick={() => onOpenItem?.(item.id)}>{item.title}</button>
+                  {item.priceCents !== null ? (
+                    <div className="mb-0 fw-bold">{formatCurrency(item.priceCents)}</div>
+                  ) : null}
+                </div>
+
+                <div className="d-flex justify-content-between align-items-end mt-2">
+                  <div className="text-muted mb-0">{item.description}</div>
+                  {item.priceCents !== null ? (
                   <div className="d-flex justify-content-between gap-2 align-items-center">
-                    <p className="mb-0 fw-bold">{formatCurrency(item.priceCents)}</p>
                     <div className="d-flex gap-2 align-items-center">
-                      <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => setInquiryItemId((current) => current === item.id ? null : item.id)}>💬</button>
+                      <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => setInquiryItemId((current) => current === item.id ? null : item.id)}><i className="fa-solid fa-message"></i></button>
                       <button className="btn btn-primary btn-sm" type="button" onClick={() => setCheckoutItemId((current) => current === item.id ? null : item.id)}>Buy</button>
                     </div>
                   </div>
-                ) : null}
+                  ) : 
+                  <button className="btn btn-primary btn-sm" type="button" onClick={() => setCheckoutItemId((current) => current === item.id ? null : item.id)}>Buy</button>
+                  }
+                </div>
+                
                 {checkoutItemId === item.id ? (
                   <GalleryCheckoutForm isStartingCheckout={isStartingCheckout} onStartCheckout={() => void handleBuy(item.id)} onCancel={() => setCheckoutItemId(null)} />
                 ) : null}
+
                 {inquiryItemId === item.id ? (
                   <div className="d-grid gap-2">
                     <input className="form-control" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
@@ -180,15 +206,14 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
                   </div>
                 ) : null}
               </div>
-              </div>
-            </article>
-          ))}
-          </div>
-          <div className="d-flex justify-content-center">
-            {mode === "preview" && onOpenFullGallery ? <button className="btn btn-link p-0 text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null}
-          </div>
+            </div>
+          </article>
+        ))}
         </div>
+      </div>
       ) : null}
+
+
     </section>
   );
 }

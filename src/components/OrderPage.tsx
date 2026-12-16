@@ -424,13 +424,13 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   return (
     <section className="order-wizard mx-auto d-grid">
       {viewerIsAdmin && (
-      <button className="btn me-auto mb-4 border rounded" type="button" onClick={onBackToAdmin}>
-        <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Back to All Orders
+      <button className="btn btn-outline-secondary me-auto mb-4" type="button" onClick={onBackToAdmin}>
+        <i className="fa-solid fa-arrow-left" aria-hidden="true" /> All Orders
       </button>
       )}
       
 
-      <ol className="order-steps">
+      <ol className="order-steps mt-3">
         {steps.map((step, index) => <li key={step} className={index <= current ? "reached" : ""}>
           <span className="step-dot" />{step}
         </li>)}
@@ -528,7 +528,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
 
       <details className="card mt-3 p-3">
         <summary className={`fw-bold ${order.quoteAmountCents ? "" : "d-flex"}`}>Customer Instructions</summary>
-        <div className="">
+        <div className={`${order.quoteAmountCents ? "mt-2" : ""}`}>
           <div className="text-muted">Size: {order.size}</div>
           {order.instructions && <p className="mb-0">{order.instructions}</p>}
           {order.paymentPending && <p>Payment is processing.</p>}
