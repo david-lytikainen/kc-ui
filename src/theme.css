@@ -1,0 +1,404 @@
+:root {
+  --font-root: Inter, ui-sans-serif, system-ui, -apple-system;
+  --bg-navbar: #C1CBA5;
+  --bg-page: #fff;
+  --bg-gallery-item: #fff;
+  --bg-panel: #fff;
+  --text-light: #fff;
+  --text-dark: #233129;
+
+  /* Bootstrap state colors: adjust these to retheme buttons and feedback text. */
+  --bootstrap-primary: #5f6f3a;
+  --bootstrap-primary-hover: #4c582e;
+  --bootstrap-secondary: #4c582e;
+  --bootstrap-secondary-hover: #535c52;
+  --bootstrap-success: #436f46;
+  --bootstrap-success-hover: #345937;
+  --bootstrap-danger: #8b342d;
+  --bootstrap-danger-hover: #702922;
+  --bootstrap-form-border: rgba(63, 95, 72, 0.28);
+  --bootstrap-input-bg: #fff;
+  --bs-primary: var(--bootstrap-primary);
+  --bs-primary-rgb: 95, 111, 58;
+  --bs-success: var(--bootstrap-success);
+  --bs-success-rgb: 67, 111, 70;
+  --bs-danger: var(--bootstrap-danger);
+  --bs-danger-rgb: 139, 52, 45;
+  --bs-secondary: var(--bootstrap-secondary);
+  --bs-secondary-rgb: 104, 115, 102;
+  --bs-body-bg: #fff;
+  --bs-body-color: var(--text-dark);
+
+  --leaf-900: #1f3328;
+  --leaf-800: #2d4435;
+  --leaf-700: #3f5f48;
+  --leaf-200: #c9d5c2;
+  --cream: #fff;
+  --cream-soft: #fff;
+  --paper: var(--text-light);
+  --linen: #fff;
+  --mist: #edf2e8;
+  --ink: var(--text-dark);
+  --muted: #687366;
+  --placeholder: #7e887b;
+  --hero-soft: #e2eadc;
+  --danger: var(--bootstrap-danger);
+  --success: var(--bootstrap-success);
+  --line: rgba(63, 95, 72, 0.22);
+  --shadow: 0 18px 44px rgba(31, 51, 40, 0.13);
+  --serif: Georgia, "Times New Roman", Times, serif;
+  --script: "Snell Roundhand", "Segoe Script", "Bradley Hand", cursive;
+  font-family: var(--font-root);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #fff;
+  font-family: var(--font-root);
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: inherit;
+  background: #fff;
+}
+
+.site-navbar {
+  background: var(--bg-navbar);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(31, 51, 40, 0.08);
+}
+
+.navbar-brand {
+  font-family: var(--serif);
+  font-weight: 700;
+}
+
+.hero {
+  min-height: clamp(300px, 42vh, 720px);
+  overflow: hidden;
+  background-image: linear-gradient(90deg, rgba(31, 51, 40, 0.78) 0%, rgba(31, 51, 40, 0.48) 38%, rgba(31, 51, 40, 0.08) 72%), url('./assets/nature-studio-hero.png');
+  background-position: center;
+  background-size: cover;
+  box-shadow: var(--shadow);
+}
+
+.hero-title {
+  margin: 0 0 1.25rem;
+  font-family: var(--serif);
+  font-size: clamp(3.4rem, 11vw, 7.4rem);
+  line-height: 0.88;
+  font-weight: 500;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--bootstrap-form-border);
+  background-color: var(--bootstrap-input-bg);
+}
+
+.gallery-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--linen);
+}
+
+.thumbnail-button {
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.thumbnail-button.active {
+  border: 2px solid var(--leaf-800);
+}
+
+.thumbnail-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--linen);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  letter-spacing: 0;
+}
+
+button {
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid rgba(85, 116, 91, 0.28);
+  outline-offset: 3px;
+}
+
+a {
+  color: var(--text-dark);
+  text-decoration-color: rgba(85, 116, 91, 0.35);
+  text-underline-offset: 3px;
+}
+
+/* Bootstrap color overrides. Keep these together when retheming the UI. */
+.btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--bootstrap-primary);
+  --bs-btn-border-color: var(--bootstrap-primary);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--bootstrap-primary-hover);
+  --bs-btn-hover-border-color: var(--bootstrap-primary-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--bootstrap-primary-hover);
+  --bs-btn-active-border-color: var(--bootstrap-primary-hover);
+  --bs-btn-disabled-bg: var(--bootstrap-primary);
+  --bs-btn-disabled-border-color: var(--bootstrap-primary);
+}
+
+.btn-secondary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--bootstrap-secondary);
+  --bs-btn-border-color: var(--bootstrap-secondary);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--bootstrap-secondary-hover);
+  --bs-btn-hover-border-color: var(--bootstrap-secondary-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--bootstrap-secondary-hover);
+  --bs-btn-active-border-color: var(--bootstrap-secondary-hover);
+}
+
+.btn-success {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--bootstrap-success);
+  --bs-btn-border-color: var(--bootstrap-success);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--bootstrap-success-hover);
+  --bs-btn-hover-border-color: var(--bootstrap-success-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--bootstrap-success-hover);
+  --bs-btn-active-border-color: var(--bootstrap-success-hover);
+}
+
+.btn-danger {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--bootstrap-danger);
+  --bs-btn-border-color: var(--bootstrap-danger);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--bootstrap-danger-hover);
+  --bs-btn-hover-border-color: var(--bootstrap-danger-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--bootstrap-danger-hover);
+  --bs-btn-active-border-color: var(--bootstrap-danger-hover);
+}
+
+.btn-outline-primary,
+.btn-outline-secondary,
+.btn-outline-success,
+.btn-outline-danger {
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-color: #fff;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--bootstrap-primary);
+  --bs-btn-border-color: var(--bootstrap-primary);
+  --bs-btn-hover-bg: var(--bootstrap-primary);
+  --bs-btn-hover-border-color: var(--bootstrap-primary);
+  --bs-btn-active-bg: var(--bootstrap-primary);
+  --bs-btn-active-border-color: var(--bootstrap-primary);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--bootstrap-secondary);
+  --bs-btn-border-color: var(--bootstrap-secondary);
+  --bs-btn-hover-bg: var(--bootstrap-secondary);
+  --bs-btn-hover-border-color: var(--bootstrap-secondary);
+  --bs-btn-active-bg: var(--bootstrap-secondary);
+  --bs-btn-active-border-color: var(--bootstrap-secondary);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--bootstrap-success);
+  --bs-btn-border-color: var(--bootstrap-success);
+  --bs-btn-hover-bg: var(--bootstrap-success-hover);
+  --bs-btn-hover-border-color: var(--bootstrap-success-hover);
+  --bs-btn-active-bg: var(--bootstrap-success-hover);
+  --bs-btn-active-border-color: var(--bootstrap-success-hover);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--bootstrap-danger);
+  --bs-btn-border-color: var(--bootstrap-danger);
+  --bs-btn-hover-bg: var(--bootstrap-danger-hover);
+  --bs-btn-hover-border-color: var(--bootstrap-danger-hover);
+  --bs-btn-active-bg: var(--bootstrap-danger-hover);
+  --bs-btn-active-border-color: var(--bootstrap-danger-hover);
+}
+
+.text-primary { color: var(--bootstrap-primary) !important; }
+.text-secondary { color: var(--bootstrap-secondary) !important; }
+.text-success { color: var(--bootstrap-success) !important; }
+.text-danger { color: var(--bootstrap-danger) !important; }
+
+.bg-primary,
+.text-bg-primary { background-color: var(--bootstrap-primary) !important; }
+.bg-secondary,
+.text-bg-secondary { background-color: var(--bootstrap-secondary) !important; }
+.bg-success,
+.text-bg-success { background-color: var(--bootstrap-success) !important; }
+.bg-danger,
+.text-bg-danger { background-color: var(--bootstrap-danger) !important; }
+
+.border-primary { border-color: var(--bootstrap-primary) !important; }
+.border-secondary { border-color: var(--bootstrap-secondary) !important; }
+.border-success { border-color: var(--bootstrap-success) !important; }
+.border-danger { border-color: var(--bootstrap-danger) !important; }
+
+.alert-primary {
+  --bs-alert-color: var(--bootstrap-primary);
+  --bs-alert-bg: color-mix(in srgb, var(--bootstrap-primary) 12%, white);
+  --bs-alert-border-color: color-mix(in srgb, var(--bootstrap-primary) 30%, white);
+  --bs-alert-link-color: var(--bootstrap-primary);
+}
+
+.alert-secondary {
+  --bs-alert-color: var(--bootstrap-secondary);
+  --bs-alert-bg: color-mix(in srgb, var(--bootstrap-secondary) 12%, white);
+  --bs-alert-border-color: color-mix(in srgb, var(--bootstrap-secondary) 30%, white);
+  --bs-alert-link-color: var(--bootstrap-secondary);
+}
+
+.alert-success {
+  --bs-alert-color: var(--bootstrap-success);
+  --bs-alert-bg: color-mix(in srgb, var(--bootstrap-success) 12%, white);
+  --bs-alert-border-color: color-mix(in srgb, var(--bootstrap-success) 30%, white);
+  --bs-alert-link-color: var(--bootstrap-success);
+}
+
+.alert-danger {
+  --bs-alert-color: var(--bootstrap-danger);
+  --bs-alert-bg: color-mix(in srgb, var(--bootstrap-danger) 12%, white);
+  --bs-alert-border-color: color-mix(in srgb, var(--bootstrap-danger) 30%, white);
+  --bs-alert-link-color: var(--bootstrap-danger);
+}
+.order-wizard { max-width: 48rem; }
+.order-comment-list { max-height: min(26rem, 50vh); }
+.order-comment-admin { background-color: #e2e8df; }
+.order-steps { display: flex; list-style: none; margin: 0; padding: 0; }
+.order-steps li { flex: 1 1 0; min-width: 0; position: relative; text-align: center; font-size: .875rem; }
+.step-dot { display: block; width: 1.5rem; height: 1.5rem; margin: 0 auto .5rem; border: 2px solid var(--bootstrap-primary); border-radius: 50%; }
+.reached .step-dot { background: var(--bootstrap-primary); }
+.order-steps li + li::before { content: ""; position: absolute; top: .7rem; right: calc(50% + .75rem); width: calc(100% - 1.5rem); border-top: 2px dotted var(--bootstrap-primary); }
+.order-steps li.reached::before { border-top-style: solid; }
+.order-steps li.reached + li:not(.reached)::after {
+  content: "";
+  position: absolute;
+  top: .7rem;
+  right: 100%;
+  width: calc(50% - .75rem);
+  border-top: 2px solid var(--bootstrap-primary);
+}
+.quote-line { display: flex; align-items: baseline; gap: .5rem; max-width: 26rem; }
+.quote-line::before { content: ""; flex: 1; border-top: 1px dotted currentColor; }
+.quote-line span:first-child { order: -1; }
+.quote-item-row { grid-template-columns: minmax(0, 3fr) minmax(6rem, 1fr); }
+.order-modal {
+  width: min(28rem, calc(100% - 2rem));
+  background: var(--bg-panel);
+  color: var(--bs-body-color);
+}
+
+.order-modal::backdrop { background: rgba(0, 0, 0, 0.5); }
+
+.order-modal > form {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.image-viewer-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 3rem;
+  border: 0;
+  background: rgba(0, 0, 0, 0.94);
+  color: #fff;
+}
+
+.image-viewer-dialog::backdrop { background: rgba(0, 0, 0, 0.94); }
+
+.image-viewer-dialog img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-viewer-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.image-viewer-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.image-viewer-previous { left: 1rem; }
+.image-viewer-next { right: 1rem; }
+
+@media (max-width: 575.98px) {
+  .image-viewer-dialog { padding: 3.5rem 0.5rem 0.5rem; }
+  .image-viewer-arrow { width: 2.5rem; height: 2.5rem; font-size: 1rem; }
+  .image-viewer-previous { left: 0.5rem; }
+  .image-viewer-next { right: 0.5rem; }
+}

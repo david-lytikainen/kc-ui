@@ -1,0 +1,577 @@
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { AdminReview, Category, categoryApi, GalleryDraft, galleryApi, GalleryItem, orderApi, OrderSummary, reviewApi, User } from "../api";
+
+type ProfilePageProps = {
+  token: string;
+  user: User;
+  onGalleryChanged: () => void;
+  onOpenOrder: (orderNumber: string) => void;
+  onLogout: () => void;
+};
+
+const emptyDraft: GalleryDraft = { title: "", description: "", price: "" };
+const ordersPageSize = 5;
+type SelectedGalleryImage = {
+  file: File;
+  previewUrl: string;
+};
+
+function getOrderKindLabel(orderKind: string) {
+  return { gallery: "Gallery order", gallery_inquiry: "Gallery inquiry" }[orderKind] ?? "Commission";
+}
+
+function formatRelativeAge(value: string) {
+  const createdAt = new Date(value);
+  const createdAtTime = createdAt.getTime();
+  if (Number.isNaN(createdAtTime)) {
+    return "";
+  }
+
+  const diffMs = Date.now() - createdAtTime;
+  if (diffMs < 60 * 1000) {
+    return "just now";
+  }
+
+  const minuteMs = 60 * 1000;
+  const hourMs = 60 * minuteMs;
+  const dayMs = 24 * hourMs;
+
+  if (diffMs < hourMs) {
+    return `${Math.floor(diffMs / minuteMs)}m ago`;
+  }
+  if (diffMs < dayMs) {
+    return `${Math.floor(diffMs / hourMs)}h ago`;
+  }
+  if (diffMs < 7 * dayMs) {
+    return `${Math.floor(diffMs / dayMs)}d ago`;
+  }
+  return createdAt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatReviewDate(value: string | null) {
+  if (!value) {
+    return "Not redeemed";
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
+}
+
+function getReviewOrderKindLabel(orderKind: string) {
+  return { gallery: "Gallery order", gallery_inquiry: "Gallery inquiry" }[orderKind] ?? "Commission";
+}
+
+function revokeObjectUrls(images: SelectedGalleryImage[]) {
+  images.forEach((image) => {
+    if (image.previewUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(image.previewUrl);
+    }
+  });
+}
+
+export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder, onLogout }: ProfilePageProps) {
+  const [items, setItems] = useState<GalleryItem[]>([]);
+  const [galleryError, setGalleryError] = useState("");
+  const [galleryMessage, setGalleryMessage] = useState("");
+  const [galleryListError, setGalleryListError] = useState("");
+  const [galleryListMessage, setGalleryListMessage] = useState("");
+  const [isLoadingItems, setIsLoadingItems] = useState(user.role === "admin");
+  const [draft, setDraft] = useState<GalleryDraft>(emptyDraft);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [editingImageIds, setEditingImageIds] = useState<number[]>([]);
+  const [selectedImages, setSelectedImages] = useState<SelectedGalleryImage[]>([]);
+  const [isSavingGallery, setIsSavingGallery] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryName, setCategoryName] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [categoryError, setCategoryError] = useState("");
+  const [categoryMessage, setCategoryMessage] = useState("");
+  const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [ordersTotal, setOrdersTotal] = useState(0);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(user.role === "admin");
+  const [ordersError, setOrdersError] = useState("");
+  const [reviews, setReviews] = useState<AdminReview[]>([]);
+  const [reviewsPage, setReviewsPage] = useState(1);
+  const [reviewsTotal, setReviewsTotal] = useState(0);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(user.role === "admin");
+  const [reviewsError, setReviewsError] = useState("");
+
+  useEffect(() => {
+    if (!galleryError && !galleryMessage && !galleryListError && !galleryListMessage && !categoryError && !categoryMessage && !ordersError && !reviewsError) {
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      setGalleryError("");
+      setGalleryMessage("");
+      setGalleryListError("");
+      setGalleryListMessage("");
+      setCategoryError("");
+      setCategoryMessage("");
+      setOrdersError("");
+      setReviewsError("");
+    }, 3000);
+    return () => window.clearTimeout(timeoutId);
+  }, [galleryError, galleryMessage, galleryListError, galleryListMessage, categoryError, categoryMessage, ordersError, reviewsError]);
+  useEffect(() => {
+    return () => {
+      revokeObjectUrls(selectedImages);
+    };
+  }, [selectedImages]);
+
+  useEffect(() => {
+    if (user.role !== "admin") {
+      return;
+    }
+
+    async function loadAdminState() {
+      try {
+        setIsLoadingItems(true);
+        setGalleryError("");
+        setCategoryError("");
+        const [nextItems, nextCategories] = await Promise.all([galleryApi.listAdmin(token), categoryApi.listAdmin(token)]);
+        setItems(nextItems.sort((left, right) => Number(right.isPublished) - Number(left.isPublished)));
+        setCategories(nextCategories.sort((left, right) => Number(left.isArchived) - Number(right.isArchived)));
+      } catch (nextError) {
+        const message = nextError instanceof Error ? nextError.message : "Unable to load admin tools.";
+        setGalleryError(message);
+        setCategoryError(message);
+      } finally {
+        setIsLoadingItems(false);
+      }
+    }
+
+    void loadAdminState();
+  }, [token, user.role]);
+
+  useEffect(() => {
+    if (user.role !== "admin") {
+      return;
+    }
+
+    async function loadOrders() {
+      try {
+        setIsLoadingOrders(true);
+        setOrdersError("");
+        const response = await orderApi.listAdmin(token, ordersPage, ordersPageSize);
+        setOrders(response.items);
+        setOrdersTotal(response.total);
+      } catch (nextError) {
+        setOrdersError(nextError instanceof Error ? nextError.message : "Unable to load orders.");
+      } finally {
+        setIsLoadingOrders(false);
+      }
+    }
+
+    void loadOrders();
+  }, [ordersPage, token, user.role]);
+
+  useEffect(() => {
+    if (user.role !== "admin") {
+      return;
+    }
+
+    async function loadReviews() {
+      try {
+        setIsLoadingReviews(true);
+        setReviewsError("");
+        const response = await reviewApi.listAdmin(token, reviewsPage);
+        setReviews(response.items);
+        setReviewsTotal(response.total);
+      } catch (nextError) {
+        setReviewsError(nextError instanceof Error ? nextError.message : "Unable to load reviews.");
+      } finally {
+        setIsLoadingReviews(false);
+      }
+    }
+
+    void loadReviews();
+  }, [reviewsPage, token, user.role]);
+
+  const isEditing = editingId !== null;
+  const orderedItems = [...items].sort((left, right) => Number(right.isPublished) - Number(left.isPublished));
+  const orderedCategories = [...categories].sort((left, right) => Number(left.isArchived) - Number(right.isArchived));
+  const editingItem = editingId !== null ? items.find((item) => item.id === editingId) ?? null : null;
+  const orderedEditingImages = editingItem
+    ? editingImageIds.map((imageId) => editingItem.images.find((image) => image.id === imageId)).filter((image): image is NonNullable<typeof image> => Boolean(image))
+    : [];
+
+  const resetDraft = () => {
+    revokeObjectUrls(selectedImages);
+    setDraft(emptyDraft);
+    setEditingId(null);
+    setEditingImageIds([]);
+    setSelectedImages([]);
+  };
+
+  const reloadCategories = async () => {
+    setCategories(await categoryApi.listAdmin(token));
+  };
+
+  const handleUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const nextFiles = Array.from(event.target.files ?? []);
+    if (!nextFiles.length) {
+      return;
+    }
+    if (nextFiles.length > 5) {
+      setGalleryError("Choose up to 5 images per gallery item.");
+      event.target.value = "";
+      return;
+    }
+    revokeObjectUrls(selectedImages);
+    const nextSelectedImages = nextFiles.map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    setGalleryError("");
+    setGalleryMessage(`${nextFiles.length} image${nextFiles.length === 1 ? "" : "s"} ready to save.`);
+    setSelectedImages(nextSelectedImages);
+    event.target.value = "";
+  };
+
+  const refreshAdminItems = async (nextItems?: GalleryItem[]) => {
+    const refreshedItems = nextItems ?? await galleryApi.listAdmin(token);
+    setItems(refreshedItems.sort((left, right) => Number(right.isPublished) - Number(left.isPublished)));
+    onGalleryChanged();
+  };
+
+  const handleGallerySubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      setIsSavingGallery(true);
+      setGalleryError("");
+      setGalleryMessage("");
+      if (!selectedImages.length && !isEditing) {
+        throw new Error("Choose at least one image before saving this gallery item.");
+      }
+      const selectedFiles = selectedImages.map((image) => image.file);
+      if (isEditing && editingId !== null) {
+        await galleryApi.update(token, editingId, draft, selectedFiles, editingImageIds);
+      } else {
+        await galleryApi.create(token, draft, selectedFiles);
+      }
+      await refreshAdminItems();
+      resetDraft();
+      setGalleryMessage(isEditing ? "Gallery item updated." : "Gallery item created.");
+    } catch (nextError) {
+      setGalleryError(nextError instanceof Error ? nextError.message : "Unable to save gallery item.");
+    } finally {
+      setIsSavingGallery(false);
+    }
+  };
+
+  const toggleArchiveGallery = async (item: GalleryItem) => {
+    try {
+      setGalleryListError("");
+      setGalleryListMessage("");
+      await galleryApi.update(token, item.id, { title: item.title, description: item.description, price: item.priceCents !== null ? (item.priceCents / 100).toFixed(2) : "" }, [], item.images.map((image) => image.id), !item.isPublished);
+      await refreshAdminItems();
+      if (editingId === item.id) {
+        resetDraft();
+      }
+      setGalleryListMessage(item.isPublished ? "Gallery item archived." : "Gallery item restored.");
+    } catch (nextError) {
+      setGalleryListError(nextError instanceof Error ? nextError.message : "Unable to update gallery item.");
+    }
+  };
+
+  const saveOrder = async (orderedItems: GalleryItem[]) => {
+    try {
+      setGalleryListError("");
+      setGalleryListMessage("");
+      await galleryApi.reorder(token, orderedItems.map((item) => item.id));
+      await refreshAdminItems(orderedItems.map((item, index) => ({ ...item, displayOrder: (index + 1) * 10 })));
+      setGalleryListMessage("Gallery order saved.");
+    } catch (nextError) {
+      setGalleryListError(nextError instanceof Error ? nextError.message : "Unable to save order.");
+    } finally {
+    }
+  };
+
+  const handleDrop = async (targetId: number) => {
+    if (draggingId === null || draggingId === targetId) {
+      return;
+    }
+
+    const nextItems = [...items];
+    const fromIndex = nextItems.findIndex((item) => item.id === draggingId);
+    const toIndex = nextItems.findIndex((item) => item.id === targetId);
+    if (fromIndex === -1 || toIndex === -1) {
+      return;
+    }
+
+    const [movedItem] = nextItems.splice(fromIndex, 1);
+    nextItems.splice(toIndex, 0, movedItem);
+    setItems(nextItems);
+    setDraggingId(null);
+    await saveOrder(nextItems);
+  };
+
+  const handleCategorySubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      setCategoryError("");
+      setCategoryMessage("");
+      if (editingCategoryId !== null) {
+        const category = categories.find((item) => item.id === editingCategoryId);
+        if (!category) {
+          throw new Error("Service not found.");
+        }
+        await categoryApi.update(token, editingCategoryId, categoryName, category.isArchived);
+      } else {
+        await categoryApi.create(token, categoryName);
+      }
+      setCategoryName("");
+      setEditingCategoryId(null);
+      await reloadCategories();
+      setCategoryMessage(editingCategoryId !== null ? "Service updated." : "Service created.");
+    } catch (nextError) {
+      setCategoryError(nextError instanceof Error ? nextError.message : "Unable to save service.");
+    }
+  };
+
+  const toggleArchiveCategory = async (category: Category) => {
+    try {
+      setCategoryError("");
+      setCategoryMessage("");
+      await categoryApi.update(token, category.id, category.name, !category.isArchived);
+      await reloadCategories();
+      setCategoryMessage(category.isArchived ? "Service restored." : "Service archived.");
+    } catch (nextError) {
+      setCategoryError(nextError instanceof Error ? nextError.message : "Unable to update service.");
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil(ordersTotal / ordersPageSize));
+  const reviewsTotalPages = Math.max(1, Math.ceil(reviewsTotal / 10));
+  const moveEditingImage = (imageId: number, direction: -1 | 1) => {
+    setEditingImageIds((current) => {
+      const currentIndex = current.findIndex((id) => id === imageId);
+      const nextIndex = currentIndex + direction;
+      if (currentIndex === -1 || nextIndex < 0 || nextIndex >= current.length) {
+        return current;
+      }
+      const nextIds = [...current];
+      const [movedId] = nextIds.splice(currentIndex, 1);
+      nextIds.splice(nextIndex, 0, movedId);
+      return nextIds;
+    });
+    setGalleryMessage("");
+    setGalleryError("");
+  };
+
+  const hasGalleryImage = selectedImages.length > 0 || orderedEditingImages.length > 0;
+  const canSaveGallery = Boolean(draft.title.trim() && draft.description.trim() && hasGalleryImage) && !isSavingGallery;
+  const canSaveCategory = Boolean(categoryName.trim());
+
+  return (
+    <section className="d-grid gap-3">
+
+      {user.role === "admin" ? (
+        <>
+          <section>
+            <div>
+              <h3 className="mt-3 mb-3">Admin Tools</h3>
+            </div>
+
+            <details id="all-orders" className="card overflow-hidden" open={window.location.hash === "#all-orders"}>
+              <summary className="p-3 fw-bold">
+                All Orders
+                {ordersError ? <span className="ms-2 text-danger small fw-normal">{ordersError}</span> : null}
+              </summary>
+              <div className="p-3 border-top d-grid gap-3">
+                {isLoadingOrders ? <p className="text-muted">Loading orders...</p> : null}
+                {!isLoadingOrders ? (
+                  <div className="row row-cols-1 row-cols-lg-2 g-3">
+                    {orders.map((order) => (
+                      <article key={order.orderNumber} className="col"><div className="card h-100 p-3 d-grid gap-2">
+                        <div className="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                          <p className="mb-0 fw-bold">{order.orderNumber}</p>
+                          <div className="d-flex align-items-center gap-2 ms-auto">
+                            <p className="mb-0 text-muted small text-nowrap">{formatRelativeAge(order.createdAt)}</p>
+                            <span className="badge rounded-pill bg-light text-dark border">
+                              {getOrderKindLabel(order.orderKind)}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="mb-0 text-muted">{order.customerName} · {order.categoryName}</p>
+                        <p className="mb-0 text-muted small">{order.customerEmail}</p>
+                        <div className="d-flex align-items-center gap-2">
+                          <p className="mb-0 text-muted">Status: {order.status}</p>{order.customerConfirmedAt ? (<span className="badge rounded-circle bg-success-subtle text-success">✓</span>) : null}
+                        </div>
+                        {order.amountCents !== null ? <p className="mb-0 text-muted">Amount: {(order.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</p> : null}
+                        {order.canOpen ? <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onOpenOrder(order.orderNumber)}>Open order</button> : null}
+                      </div></article>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="d-flex flex-wrap gap-2 align-items-center justify-content-center">
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage === 1} onClick={() => setOrdersPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
+                  <p className="text-muted mb-0">Page {ordersPage} of {totalPages}</p>
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage >= totalPages} onClick={() => setOrdersPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
+                </div>
+              </div>
+            </details>
+
+
+
+            <details open={isEditing} className="card overflow-hidden mt-3">
+              <summary className="p-3 fw-bold">
+                {isEditing ? "Edit Gallery Item" : "Create Gallery Item"}
+                {galleryError ? <span className="ms-2 text-danger small fw-normal">{galleryError}</span> : null}
+                {galleryMessage ? <span className="ms-2 text-success small fw-normal">{galleryMessage}</span> : null}
+              </summary>
+              <div className="p-3 border-top">
+                <form onSubmit={handleGallerySubmit} className="d-grid gap-3">
+                  <input className="form-control" required value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder="Title" />
+                  <textarea className="form-control" style={{ resize: "none" }} required value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Description" rows={2} />
+                  <input className="form-control" type="number" min="0" step="0.01" value={draft.price} onChange={(event) => { const value = event.target.value; if (/^\d*(\.\d{0,2})?$/.test(value)) { setDraft((current) => ({ ...current, price: value })); } }} placeholder="Optional price in dollars" inputMode="decimal" />
+                  <label className="form-label text-muted mb-0">
+                    <span className="d-block mb-2">{isEditing ? "Replace artwork images" : "Artwork images"} (up to 5)</span>
+                    <input className="form-control" type="file" accept="image/*" multiple onChange={handleUpload} />
+                  </label>
+                  {selectedImages.length ? (
+                    <div className="card p-3 d-grid gap-3">
+                      <div>
+                        <p className="fw-bold mb-1">Selected images</p>
+                        <p className="text-muted small mb-0">Gallery cards use a 4:3 cover frame. The detail page shows the full image.</p>
+                      </div>
+                      <div className="row row-cols-2 row-cols-sm-4 row-cols-md-6 g-2">
+                        {selectedImages.map((image, index) => (
+                          <div key={image.previewUrl} className="col"><div className="border rounded overflow-hidden"><img className="gallery-cover" src={image.previewUrl} alt={`Selected preview ${index + 1}`} /></div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : orderedEditingImages.length ? (
+                    <div className="d-grid gap-2">
+                      <p className="text-muted small mb-0">The first image is the cover image across the gallery and order pages.</p>
+                      <div className="row row-cols-2 row-cols-sm-4 row-cols-md-6 g-2">
+                        {orderedEditingImages.map((image, index) => (
+                          <div key={image.id} className="col"><div className="card p-2 d-grid gap-2">
+                            <img className="gallery-cover" src={image.imageUrl} alt={`Selected preview ${index + 1}`} />
+                            <p className="small fw-bold mb-0">Image {index + 1}{index === 0 ? " (Cover)" : ""}</p>
+                            <div className="d-flex gap-2">
+                              <button className="btn btn-outline-secondary btn-sm flex-fill" type="button" onClick={() => moveEditingImage(image.id, -1)} disabled={index === 0 || isSavingGallery}>Up</button>
+                              <button className="btn btn-outline-secondary btn-sm flex-fill" type="button" onClick={() => moveEditingImage(image.id, 1)} disabled={index === orderedEditingImages.length - 1 || isSavingGallery}>Down</button>
+                            </div>
+                          </div></div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  <div className="d-flex justify-content-center">
+                    <button className="btn btn-primary w-100" type="submit" disabled={!canSaveGallery}>{isSavingGallery ? "Saving..." : isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</button>
+                    {isEditing ? <button className="btn btn-danger" type="button" onClick={resetDraft}><i className="fa-solid fa-xmark"></i></button> : null}
+                  </div>
+                </form>
+              </div>
+            </details>
+
+
+
+            <details className="card overflow-hidden mt-3">
+              <summary className="p-3 fw-bold">
+                Existing Gallery
+                {galleryListError ? <span className="ms-2 text-danger small fw-normal">{galleryListError}</span> : null}
+                {galleryListMessage ? <span className="ms-2 text-success small fw-normal">{galleryListMessage}</span> : null}
+              </summary>
+              <div className="p-3 border-top d-grid gap-3">
+                {isLoadingItems ? <p className="text-muted">Loading admin gallery...</p> : null}
+                {!isLoadingItems ? (
+                  <div className="d-grid gap-3">
+                    <div className="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">
+                      {orderedItems.map((item) => (
+                        <article key={item.id} className="col"><div className="card position-relative h-100 p-3 d-grid gap-3" draggable style={{ cursor: "grab" }} onDragStart={() => setDraggingId(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(item.id)}>
+                          <span className="position-absolute top-0 end-0 p-2 text-success fw-bold"><i className="fa-solid fa-grip"></i></span>
+                          <div className="d-grid gap-2 pe-4">
+                            <p className="mb-0 fw-bold">{item.title}</p>
+                            {item.isSold ? <p className="mb-0 text-danger small fw-bold text-uppercase">Sold</p> : null}
+                          </div>
+                          <div className="d-flex flex-wrap gap-2 align-self-end align-items-center">
+                            <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => { revokeObjectUrls(selectedImages); setEditingId(item.id); setEditingImageIds(item.images.map((image) => image.id)); setDraft({ title: item.title, description: item.description, price: item.priceCents !== null ? (item.priceCents / 100).toFixed(2) : "" }); setSelectedImages([]); }}><i className="fa-solid fa-pencil"></i></button>
+                            <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => void toggleArchiveGallery(item)}>
+                              <span>{item.isPublished ? "Archive" : "Restore"}</span>
+                            </button>
+                          </div>
+                        </div></article>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </details>
+
+            <details className="card overflow-hidden mt-3">
+              <summary className="p-3 fw-bold">
+                Existing Services
+                {categoryError ? <span className="ms-2 text-danger small fw-normal">{categoryError}</span> : null}
+                {categoryMessage ? <span className="ms-2 text-success small fw-normal">{categoryMessage}</span> : null}
+              </summary>
+              <div className="p-3 border-top d-grid gap-3">
+                <form onSubmit={handleCategorySubmit} className="d-grid gap-3">
+                  <div className="input-group">
+                    <input className="form-control" required value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Enter new service name" />
+                    <button className="btn btn-primary" type="submit" disabled={!canSaveCategory}>{editingCategoryId !== null ? <i className="fa-solid fa-check"></i> : "Create"}</button>
+                    {editingCategoryId !== null ? <button className="btn btn-danger" type="button" onClick={() => { setEditingCategoryId(null); setCategoryName(""); }}><i className="fa-solid fa-xmark"></i></button> : null}
+                  </div>
+                </form>
+                <div className="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">
+                  {orderedCategories.map((category) => (
+                    <div key={category.id} className="col"><div className="card p-3 d-grid gap-2">
+                      <p className="fw-bold mb-0">{category.name}</p>
+                      <div className="d-flex flex-wrap gap-2">
+                        <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => { setEditingCategoryId(category.id); setCategoryName(category.name); }}><i className="fa-solid fa-pencil"></i></button>
+                        <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => void toggleArchiveCategory(category)}>{category.isArchived ? "Restore" : "Archive"}</button>
+                      </div>
+                    </div></div>
+                  ))}
+                </div>
+              </div>
+            </details>
+
+            <details className="card overflow-hidden mt-3">
+              <summary className="p-3 fw-bold">
+                <div className="d-inline-flex align-items-center">
+                  <span>Customer Reviews</span>
+                  <span className="badge rounded-pill bg-light text-dark border ms-2">{reviewsTotal}</span>
+                  {reviewsError ? <span className="ms-2 text-danger small fw-normal">{reviewsError}</span> : null}
+                </div>
+              </summary>
+              <div className="p-3 border-top d-grid gap-3">
+                {isLoadingReviews ? <p className="text-muted mb-0">Loading reviews...</p> : null}
+                {!isLoadingReviews && !reviews.length ? <p className="text-muted mb-0">No reviews yet.</p> : null}
+                {!isLoadingReviews ? reviews.map((review) => (
+                  <article key={review.id} className="card p-3 gap-2">
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <span className="badge rounded-pill bg-light text-dark border">Review #{review.id}</span>
+
+                        <span className="text-warning" aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>
+                      </div>
+                      <span className="text-muted small">{formatReviewDate(review.createdAt)}</span>
+                    </div>
+                    <p className="mb-0 small"><strong>Customer:</strong> {review.customerEmail}</p>
+                    <p className="mb-0" style={{ whiteSpace: "pre-wrap" }}>{review.body}</p>
+                    <div className="row row-cols-1 row-cols-md-2 g-2 small">
+                      <p className="col mb-0"><strong>Reward awarded:</strong> {review.discountAwarded ? "Yes" : "No"}</p>
+                      <p className="col mb-0"><strong>Reward code:</strong> {review.discountCode || "None"}</p>
+                      <p className="col mb-0"><strong>Redeemed order:</strong> {review.discountRedeemedOrderNumber || "Not redeemed"}</p>
+                    </div>
+                    <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onOpenOrder(review.orderNumber)}>Open order</button>
+                  </article>
+                )) : null}
+                {!isLoadingReviews && reviewsTotalPages > 1 ? <div className="d-flex flex-wrap align-items-center gap-2">
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={reviewsPage === 1} onClick={() => setReviewsPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
+                  <p className="text-muted mb-0">Page {reviewsPage} of {reviewsTotalPages}</p>
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={reviewsPage >= reviewsTotalPages} onClick={() => setReviewsPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
+                </div> : null}
+              </div>
+            </details>
+          </section>
+        </>
+      ) : null}
+
+    </section>
+  );
+}
