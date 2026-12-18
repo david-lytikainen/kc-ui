@@ -400,7 +400,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                           <p className="mb-0 text-muted">Status: {order.status}</p>{order.customerConfirmedAt ? (<span className="badge rounded-circle bg-success-subtle text-success">✓</span>) : null}
                         </div>
                         {order.amountCents !== null ? <p className="mb-0 text-muted">Amount: {(order.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</p> : null}
-                        {order.canOpen ? <button className="btn btn-primary btn-sm" type="button" onClick={() => onOpenOrder(order.orderNumber)}>Open order</button> : null}
+                        {order.canOpen ? <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onOpenOrder(order.orderNumber)}>Open order</button> : null}
                       </div></article>
                     ))}
                   </div>
@@ -413,6 +413,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
               </div>
             </details>
 
+
+
             <details open={isEditing} className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
                 {isEditing ? "Edit Gallery Item" : "Create Gallery Item"}
@@ -422,7 +424,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
               <div className="p-3 border-top">
                 <form onSubmit={handleGallerySubmit} className="d-grid gap-3">
                   <input className="form-control" required value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder="Title" />
-                  <textarea className="form-control" required value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Description" rows={4} />
+                  <textarea className="form-control" style={{ resize: "none" }} required value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Description" rows={2} />
                   <input className="form-control" type="number" min="0" step="0.01" value={draft.price} onChange={(event) => { const value = event.target.value; if (/^\d*(\.\d{0,2})?$/.test(value)) { setDraft((current) => ({ ...current, price: value })); } }} placeholder="Optional price in dollars" inputMode="decimal" />
                   <label className="form-label text-muted mb-0">
                     <span className="d-block mb-2">{isEditing ? "Replace artwork images" : "Artwork images"} (up to 5)</span>
@@ -459,12 +461,14 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                     </div>
                   ) : null}
                   <div className="d-flex justify-content-center">
-                    <button className="btn btn-primary" type="submit" disabled={!canSaveGallery}>{isSavingGallery ? "Saving..." : isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</button>
+                    <button className="btn btn-primary w-100" type="submit" disabled={!canSaveGallery}>{isSavingGallery ? "Saving..." : isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</button>
                     {isEditing ? <button className="btn btn-danger" type="button" onClick={resetDraft}><i className="fa-solid fa-xmark"></i></button> : null}
                   </div>
                 </form>
               </div>
             </details>
+
+
 
             <details className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
@@ -554,7 +558,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                       <p className="col mb-0"><strong>Reward code:</strong> {review.discountCode || "None"}</p>
                       <p className="col mb-0"><strong>Redeemed order:</strong> {review.discountRedeemedOrderNumber || "Not redeemed"}</p>
                     </div>
-                    <button className="btn btn-primary btn-sm" type="button" onClick={() => onOpenOrder(review.orderNumber)}>Open order</button>
+                    <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onOpenOrder(review.orderNumber)}>Open order</button>
                   </article>
                 )) : null}
                 {!isLoadingReviews && reviewsTotalPages > 1 ? <div className="d-flex flex-wrap align-items-center gap-2">

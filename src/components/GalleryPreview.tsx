@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { galleryApi, GalleryItem } from "../api";
-import GalleryCheckoutForm from "./GalleryCheckoutForm";
 import { normalizeEmailInput } from "../inputFormatting";
 
 
@@ -147,15 +146,18 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
       </button>
       : null}
 
-      <div className="d-flex align-items-start gap-4 mb-2">
+      <div className="d-flex align-items-start gap-4 mt-2 mb-2">
         <h2>Gallery</h2>
         {mode === "preview" && onOpenFullGallery ? <button className="btn btn-outline-primary text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null}
       </div>
 
 
-      {isLoading ? <p className="text-muted">Loading gallery...</p> : null}
-      {error ? <p className="text-danger">{error}</p> : null}
-      {!isLoading && !error && items.length === 0 ? <p className="text-muted">No gallery items are published yet.</p> : null}
+      {isLoading ? 
+      <p className="text-muted">Loading gallery...</p> 
+      : null}
+      {error ? 
+      <p className="text-danger">{error}</p> 
+      : null}
 
 
       {!isLoading && !error && items.length > 0 ? (
@@ -182,18 +184,15 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
                   {item.priceCents !== null ? (
                   <div className="d-flex justify-content-between gap-2 align-items-center">
                     <div className="d-flex gap-2 align-items-center">
-                      <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => setInquiryItemId((current) => current === item.id ? null : item.id)}><i className="fa-solid fa-message"></i></button>
-                      <button className="btn btn-primary btn-sm" type="button" onClick={() => setCheckoutItemId((current) => current === item.id ? null : item.id)}>Buy</button>
+                      <button className="btn btn-outline-primary btn-sm me-1 px-2" type="button" onClick={() => setInquiryItemId((current) => current === item.id ? null : item.id)}><i className="fa-solid fa-message"></i></button>
+                      <button className="btn btn-primary btn-sm px-3" type="button" onClick={() => void handleBuy(item.id)}>Buy Now</button>
                     </div>
                   </div>
                   ) : 
-                  <button className="btn btn-primary btn-sm" type="button" onClick={() => setCheckoutItemId((current) => current === item.id ? null : item.id)}>Buy</button>
+                  <button className="btn btn-sm invisible" >Buy</button>
                   }
                 </div>
-                
-                {checkoutItemId === item.id ? (
-                  <GalleryCheckoutForm isStartingCheckout={isStartingCheckout} onStartCheckout={() => void handleBuy(item.id)} onCancel={() => setCheckoutItemId(null)} />
-                ) : null}
+
 
                 {inquiryItemId === item.id ? (
                   <div className="d-grid gap-2">

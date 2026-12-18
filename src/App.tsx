@@ -1,18 +1,24 @@
-import { useEffect, useState } from "react";
+import { MouseEvent, useEffect, useState } from "react";
 import { authApi, User } from "./api";
 import AuthPanel from "./components/AuthPanel";
 import CommissionRequestForm from "./components/CommissionRequestForm";
 import GalleryItemPage from "./components/GalleryItemPage";
-import GalleryPage from "./components/GalleryPage";
 import GalleryPreview from "./components/GalleryPreview";
 import Navigation from "./components/Navigation";
 import OrderPage from "./components/OrderPage";
+import PrivacyPolicy from "./components/PrivacyPolicy";
 import ProfilePage from "./components/ProfilePage";
 
-type AppView = "home" | "gallery" | "gallery_item" | "login" | "profile" | "order";
+type AppView = "home" | "gallery" | "gallery_item" | "login" | "profile" | "order" | "privacy";
+const privacyPath = "/privacy-policy";
+const contactEmail = "kyrasartistkorner@gmail.com";
 
 function parseRoute(): { view: AppView; orderNumber: string; galleryItemId: number | null } {
   const pathname = window.location.pathname;
+  if (pathname === privacyPath || pathname === privacyPath + "/") {
+    return { view: "privacy", orderNumber: "", galleryItemId: null };
+  }
+
   if (pathname === "/admin") {
     return { view: "login", orderNumber: "", galleryItemId: null };
   }
@@ -98,6 +104,17 @@ export default function App() {
     setGalleryItemId(null);
   };
 
+  const showPrivacyPolicy = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (view === "privacy") return;
+    window.history.pushState({}, "", privacyPath);
+    setView("privacy");
+    setOrderNumber("");
+    setGalleryItemId(null);
+    window.scrollTo(0, 0);
+  };
+
   const showProfile = (section?: "all-orders") => {
     window.history.pushState({}, "", section === "all-orders" ? "/admin/profile#all-orders" : "/admin/profile");
     setView("profile");
@@ -141,7 +158,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-vh-100">
+    <div className="min-vh-100 d-flex flex-column">
       <Navigation
         isAuthenticated={Boolean(user)}
         onGalleryClick={showFullGallery}
@@ -149,7 +166,7 @@ export default function App() {
         onHomeClick={showHome}
         onProfileClick={() => showProfile()}
       />
-      <main className="container py-4 py-md-5">
+      <main className="container flex-grow-1 py-4 py-md-5">
         {authError ? <p className="text-danger mb-4">{authError}</p> : null}
         {view === "home" ? (
           <div className="d-grid gap-5">
@@ -166,12 +183,28 @@ export default function App() {
             </div>
           </div>
         ) : null}
-        {view === "gallery" ? <GalleryPage onOpenItem={openGalleryItem} onOpenOrder={openOrder} onBackToHome={showHome} /> : null}
+        {view === "gallery" ? <GalleryPreview mode="full" onOpenItem={openGalleryItem} onOpenOrder={openOrder} onBackToHome={showHome} /> : null}
         {view === "gallery_item" && galleryItemId !== null ? <GalleryItemPage itemId={galleryItemId} onBackToGallery={showFullGallery} onOpenOrder={openOrder} /> : null}
         {view === "login" || (view === "profile" && (!user || !token)) ? <AuthPanel onAuthed={handleAuthed} /> : null}
         {view === "profile" && user && token ? <ProfilePage token={token} user={user} onGalleryChanged={() => setGalleryRefreshToken((current) => current + 1)} onOpenOrder={openOrder} onLogout={handleLogout} /> : null}
         {view === "order" && orderNumber ? <OrderPage key={orderNumber} orderNumber={orderNumber} token={token} onBackToAdmin={() => showProfile("all-orders")} /> : null}
+        {view === "privacy" ? <PrivacyPolicy contactEmail={contactEmail} onHomeClick={() => {
+          showHome();
+          window.scrollTo(0, 0);
+        }} /> : null}
       </main>
+
+
+      <footer className="mt-5 py-2 px-3 border-top text-center small" style={{ background: "#C1CBA5" }}>
+        <p className="small mb-2">- Kyra&apos;s Creations {new Date().getFullYear()} -</p>
+        <div className="d-flex justify-content-center gap-3">
+          <a className="text-decoration-none small" href={`mailto:${contactEmail}`}>Contact Us</a>
+          <a className="text-decoration-none small" href={privacyPath} onClick={showPrivacyPolicy}>Privacy Policy</a>
+        </div>
+        <a className="d-inline-block fs-5 px-2 py-1" href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram">
+          <i className="fa-brands fa-instagram" aria-hidden="true" />
+        </a>
+      </footer>
     </div>
   );
 }

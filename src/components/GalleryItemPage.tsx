@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { galleryApi, GalleryItem } from "../api";
-import GalleryCheckoutForm from "./GalleryCheckoutForm";
 import { normalizeEmailInput } from "../inputFormatting";
 
 
@@ -98,80 +97,80 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
 
   return (
     <section className="d-grid gap-4">
+
       <button className="btn btn-outline-secondary me-auto mb-3" type="button" onClick={onBackToGallery}>
         <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Gallery
       </button>
-      {isLoading ? <p className="text-muted">Loading gallery item...</p> : null}
-      {error ? <p className="text-danger">{error}</p> : null}
+
+
+      {isLoading ? 
+      <p className="text-muted">Loading gallery item...</p> 
+      : null}
+      {error ? 
+      <p className="text-danger">{error}</p> 
+      : null}
+
+
       {!isLoading && !error && item ? (
-        <div className="row g-4">
-          <div className="col-12 col-lg-7 d-grid gap-3">
-            <div className="card p-2 d-inline-block mw-100 overflow-hidden">
-              {activeImage ? (
-                <div
-                  className="d-flex justify-content-center align-items-center d-inline-block mw-100 overflow-hidden p-2"
-                  style={{ cursor: "zoom-in", minHeight: 240, maxHeight: "70vh" }}
-                  onMouseMove={(event) => {
-                    const bounds = event.currentTarget.getBoundingClientRect();
-                    const x = ((event.clientX - bounds.left) / bounds.width) * 100;
-                    const y = ((event.clientY - bounds.top) / bounds.height) * 100;
-                    setZoomOrigin(`${Math.min(100, Math.max(0, x))}% ${Math.min(100, Math.max(0, y))}%`);
-                  }}
-                  onMouseLeave={() => {
-                    setZoomOrigin("50% 50%");
-                  }}
-                >
-                  <img
-                    src={activeImage.imageUrl}
-                    alt={item.title}
-                    className="d-block mw-100"
-                    style={{ width: "auto", maxWidth: "100%", maxHeight: "70vh", objectFit: "contain", background: "var(--linen)", transition: "transform 220ms ease", transformOrigin: zoomOrigin }}
-                    onMouseEnter={(event) => {
-                      event.currentTarget.style.transform = "scale(1.9)";
-                    }}
-                    onMouseLeave={(event) => {
-                      event.currentTarget.style.transform = "scale(1)";
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
-            {item.images.length > 1 ? (
-              <div className="d-flex flex-wrap gap-2">
-                {item.images.map((image, index) => (
-                  <button key={image.id} className={`thumbnail-button ${index === activeImageIndex ? "active" : ""}`} type="button" onClick={() => setActiveImageIndex(index)}>
-                    <img className="thumbnail-image" src={image.imageUrl} alt={`${item.title} preview ${index + 1}`} />
-                  </button>
-                ))}
+      <div className="row g-4">
+        <div className="col-12 col-lg-7 d-grid gap-3">
+          <div className="card p-2 d-inline-block mw-100 overflow-hidden">
+            {activeImage ? (
+              <div
+                className="d-flex justify-content-center align-items-center d-inline-block mw-100 overflow-hidden p-2"
+                style={{ cursor: "zoom-in", minHeight: 240, maxHeight: "70vh" }}
+                onMouseMove={(event) => {
+                  const bounds = event.currentTarget.getBoundingClientRect();
+                  const x = ((event.clientX - bounds.left) / bounds.width) * 100;
+                  const y = ((event.clientY - bounds.top) / bounds.height) * 100;
+                  setZoomOrigin(`${Math.min(100, Math.max(0, x))}% ${Math.min(100, Math.max(0, y))}%`);
+                }}
+                onMouseLeave={() => {
+                  setZoomOrigin("50% 50%");
+                }}
+              >
+                <img src={activeImage.imageUrl} alt={item.title} className="d-block mw-100" style={{ width: "auto", maxWidth: "100%", maxHeight: "70vh", objectFit: "contain", background: "var(--linen)", transition: "transform 220ms ease", transformOrigin: zoomOrigin }}
+                  onMouseEnter={(event) => { event.currentTarget.style.transform = "scale(1.9)"; }}
+                  onMouseLeave={(event) => { event.currentTarget.style.transform = "scale(1)"; }}
+                />
               </div>
             ) : null}
           </div>
-
-          <div className="col-12 col-lg-5 d-grid gap-3 align-content-start">
-            <div className="d-grid gap-2">
-              <h2 className="h2 mb-0">{item.title}</h2>
-              <p className="text-muted lh-lg">{item.description}</p>
-              {item.priceCents !== null ? <p className="fw-bold">{formatCurrency(item.priceCents)}</p> : null}
+          {item.images.length > 1 ? (
+            <div className="d-flex flex-wrap gap-2">
+              {item.images.map((image, index) => (
+                <button key={image.id} className={`thumbnail-button ${index === activeImageIndex ? "active" : ""}`} type="button" onClick={() => setActiveImageIndex(index)}>
+                  <img className="thumbnail-image" src={image.imageUrl} alt={`${item.title} preview ${index + 1}`} />
+                </button>
+              ))}
             </div>
-
-            {item.priceCents !== null ? (
-              <div className="d-grid gap-2" style={{ maxWidth: 420 }}>
-                <GalleryCheckoutForm isStartingCheckout={isStartingCheckout} onStartCheckout={() => void handleBuy()} submitLabel="Buy" />
-              </div>
-            ) : null}
-
-            {item.priceCents !== null ? (
-              <div className="card p-3 d-grid gap-2">
-                <p className="fw-bold mb-0">Ask a question</p>
-                <input className="form-control" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
-                <textarea className="form-control" value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Ask a question" rows={4} />
-                <div className="d-flex flex-wrap gap-2 align-items-center">
-                  <button className="btn btn-primary" type="button" onClick={() => void handleInquiry()} disabled={isSendingInquiry}>{isSendingInquiry ? "Sending..." : "Send question"}</button>
-                </div>
-              </div>
-            ) : null}
-          </div>
+          ) : null}
         </div>
+
+        <div className="col-12 col-lg-5 d-grid gap-3 align-content-start">
+          <div className="d-grid gap-2">
+            <h2 className="h2 mb-0">{item.title}</h2>
+            <p className="text-muted lh-lg">{item.description}</p>
+
+            {item.priceCents !== null ? 
+            <div className="d-flex align-items-center">
+              <div className="h3">{formatCurrency(item.priceCents)}</div> 
+              <button className="btn btn-primary btn-sm ms-3" type="button" onClick={() => void handleBuy()} disabled={isStartingCheckout}>{isStartingCheckout ? "Starting..." : "Buy Now"}</button>
+            </div>
+            : null}
+          </div>
+
+
+          {item.priceCents !== null ? (
+            <details className="card p-3">
+              <summary className="fw-bold">Ask a question</summary>
+              <input className="form-control mt-2" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
+              <textarea className="form-control mt-1" style={{ resize: "none" }} value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Ask a question" rows={2} />                  
+              <button className="btn btn-primary w-100 mt-1" type="button" onClick={() => void handleInquiry()} disabled={isSendingInquiry}>{isSendingInquiry ? "Sending..." : "Send question"}</button>
+            </details>
+          ) : null}
+        </div>
+      </div>
       ) : null}
     </section>
   );

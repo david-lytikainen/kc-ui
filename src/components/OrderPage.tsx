@@ -312,9 +312,6 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
     try {
       clearFeedback();
       const items = quoteItems.map((item) => ({ label: item.label.trim(), amount: item.amount.trim() })).filter((item) => item.label || item.amount);
-      if (!items.length || items.some((item) => !item.label || !item.amount)) {
-        throw new Error("Each quote row needs a description and amount.");
-      }
       const nextOrder = await orderApi.setQuote(token, orderNumber, items);
       editorDialog.current?.close();
       applyOrder(nextOrder);
@@ -448,6 +445,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
       ) : null}
 
 
+
       {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
       <section className="card p-3 my-3">
         <h3 className="fs-6 fw-bold mb-0" id="order-review-heading">Leave a review</h3>
@@ -481,7 +479,6 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
                 ))}
               </div>
             </fieldset>
-
             <textarea className="form-control" style={{ resize: "none" }} value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={2} />
             <button className="btn btn-primary w-100" type="submit" disabled={isSubmittingReview}>{isSubmittingReview ? "Submitting..." : "Submit review"}</button>
             {reviewError && <p className="mb-0 small text-danger" role="alert">{reviewError}</p>}
@@ -491,32 +488,48 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
       ) : null}
 
 
-      {viewerIsAdmin && (quoting || shipping) && <div className={`${shipping ? 'my-3' : ''}`}><button className="btn btn-primary w-100" disabled={saving} onClick={openEditor}>{quoting ? "Quote" : "Mark as Shipped"}</button></div>}
+
+      {viewerIsAdmin && (quoting || shipping) && 
+      <div className={`${shipping ? 'my-3' : ''}`}>
+        <button className="btn btn-primary w-100" disabled={saving} onClick={openEditor}>{quoting ? "Quote" : "Mark as Shipped"}</button>
+      </div>
+      }
+
+
       {viewerIsAdmin && stage === "Shipped" && (
-        <div className="my-3">
-          {isConfirmingDelivered ? (
-            <div className="d-flex flex-wrap gap-2 align-items-center">
-              <span className="small">Mark delivered?</span>
-              <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void handleMarkDelivered()}>
-                {saving ? "Saving..." : "Mark as Delivered"}
-              </button>
-              <button className="btn btn-outline-secondary" type="button" disabled={saving} onClick={() => setIsConfirmingDelivered(false)}>Cancel</button>
-            </div>
-          ) : <button className="btn btn-primary w-100" type="button" onClick={() => setIsConfirmingDelivered(true)}>Mark as Delivered</button>}
+      <div className="my-3">
+        {isConfirmingDelivered ? (
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          <span className="small">Mark delivered?</span>
+          <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void handleMarkDelivered()}>
+            {saving ? "Saving..." : "Mark as Delivered"}
+          </button>
+          <button className="btn btn-outline-secondary" type="button" disabled={saving} onClick={() => setIsConfirmingDelivered(false)}>Cancel</button>
         </div>
+        ) : 
+        <button className="btn btn-primary w-100" type="button" onClick={() => setIsConfirmingDelivered(true)}>Mark as Delivered</button>
+        }
+      </div>
       )}
 
 
-      {order.trackingLink && <a className="my-3" href={order.trackingLink} target="_blank" rel="noreferrer">Track your shipment</a>}
+      {order.trackingLink && 
+      <a className="my-3" href={order.trackingLink} target="_blank" rel="noreferrer">Track your shipment</a>
+      }
       
-      {order.quoteAmountCents !== null && 
+
+      {order.quoteAmountCents !== null &&
       <div className="my-3">
         <details key={stage} open={stage === "Payment" || isGalleryInquiry}>
           <summary className="h3">
             <div className="d-inline-flex">
               <span>{formatCurrency(order.payableAmountCents ?? order.quoteAmountCents)}</span>
-              {paid && <small className="badge border text-success ms-3 fs-6">Paid</small>}
-              {canPay && <button className="btn btn-primary ms-3" onClick={event => { event.preventDefault(); void handleCreateCheckout(); }}>Pay Now</button>}
+              {paid && 
+              <small className="badge border text-success ms-3 fs-6">Paid</small>
+              }
+              {canPay && 
+              <button className="btn btn-primary ms-3" onClick={event => { event.preventDefault(); void handleCreateCheckout(); }}>Pay Now</button>
+              }
             </div>
           </summary>
           {(order.quoteItems.length ? order.quoteItems : [{ id: 0, label: order.categoryName, amountCents: order.quoteAmountCents }]).map(item =>
@@ -526,9 +539,9 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
         {canPay && <p className="small text-body-secondary mb-0">{order.reviewDiscountAvailable ? "Your unused 10% review reward will be applied automatically in Stripe Checkout." : ""}</p>}
       </div>}
 
-      <details className="card mt-3 p-3">
-        <summary className={`fw-bold ${order.quoteAmountCents ? "" : "d-flex"}`}>Customer Instructions</summary>
-        <div className={`${order.quoteAmountCents ? "mt-2" : ""}`}>
+      <details className="card mt-3 p-3" open={!order.quoteAmountCents}>
+        <summary className="fw-bold">Customer Instructions</summary>
+        <div className="mt-2">
           <div className="text-muted">Size: {order.size}</div>
           {order.instructions && <p className="mb-0">{order.instructions}</p>}
           {order.paymentPending && <p>Payment is processing.</p>}
@@ -573,26 +586,31 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
             <div className="d-grid p-3 overflow-y-auto">
               {quoting ? 
                 <>
+                  <div className="mb-2">
+                    Itemize your quote. Click + Add to add a new item
+                  </div>
                   {quoteItems.map((item, index) => (
-                    <div key={index} className="quote-item-row d-grid">
-                      <input className="form-control" placeholder="Item" required maxLength={255} value={item.label} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,label:e.target.value} : row))} />
-                      <div className="input-group">
-                        <span className="input-group-text" aria-hidden="true">$</span>
-                        <input className="form-control" aria-label="Amount in dollars" type="number" min="0" step=".01" required placeholder="0" value={item.amount} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,amount:e.target.value} : row))} />
-                      </div>
+                  <div key={index} className="quote-item-row d-grid mt-1">
+                    <input className="form-control" placeholder="Item" required maxLength={255} value={item.label} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,label:e.target.value} : row))} />
+                    <div className="input-group">
+                      <span className="input-group-text" aria-hidden="true">$</span>
+                      <input className="form-control" aria-label="Amount in dollars" type="number" min="0" step=".01" required placeholder="0" value={item.amount} onChange={e => setQuoteItems(quoteItems.map((row,i) => i === index ? {...row,amount:e.target.value} : row))} />
                     </div>
+                  </div>
                   ))}
-                  <button className="btn btn-outline-secondary" type="button" disabled={!canAddQuoteItem} onClick={() => setQuoteItems(items => [...items,{label:"",amount:""}])}>+ Add</button>
+                  <button className="btn btn-outline-secondary mt-1 py-1" type="button" disabled={!canAddQuoteItem} onClick={() => setQuoteItems(items => [...items,{label:"",amount:""}])}>+ Add</button>
                 </> : 
                 <label>Tracking Link<input required className="form-control" type="url" pattern="https?://.+" value={trackingLink} onChange={e => setTrackingLink(e.target.value)} /></label>}
               {error && <p className="mb-0 text-danger">{error}</p>}
             </div>
-            <div className="d-flex justify-content-center px-3 mb-2">
+            <div className="d-flex justify-content-center px-3 my-3">
               <button className="btn btn-primary w-100" type="submit" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Mark as Shipped"}</button>
             </div>
           </form>
         </dialog>
       )}
+
+
 
       {showComments &&
       <details className="card mt-3" open={commentsOpen} onToggle={(event) => setCommentsOpen(event.currentTarget.open)}>
@@ -647,7 +665,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
             </div>
           </div>
           )}
-          {comments.length && <div className="mt-2"></div>}
+          {comments.length > 0 && <div className="mt-2"></div>}
           <form onSubmit={handleCommentSubmit} className="d-grid">
             <div className="position-relative">
               <textarea className="form-control" style={{ resize: "none", paddingRight: "35px" }} value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="Add a comment" rows={2} />
