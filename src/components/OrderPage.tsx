@@ -39,6 +39,7 @@ function timelineStatus(orderKind: string, status: string) {
 }
 
 export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPageProps) {
+  const checkoutSessionId = new URLSearchParams(window.location.search).get("checkout_session_id");
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -114,17 +115,18 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
         clearFeedback();
         applyOrder(await orderApi.get(orderNumber, authToken));
       } catch (nextError) {
-        setError(nextError instanceof Error ? nextError.message : "Unable to load order.");
+        if (!checkoutSessionId) {
+          setError(nextError instanceof Error ? nextError.message : "Unable to load order.");
+        }
       } finally {
         setIsLoading(false);
       }
     }
 
     void loadOrder();
-  }, [applyOrder, authToken, orderNumber]);
+  }, [applyOrder, authToken, checkoutSessionId, orderNumber]);
 
   useEffect(() => {
-    const checkoutSessionId = new URLSearchParams(window.location.search).get("checkout_session_id");
     if (!checkoutSessionId) {
       return;
     }
@@ -134,6 +136,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
       try {
         const nextOrder = await orderApi.confirmCheckout(orderNumber, sessionId);
         applyOrder(nextOrder);
+        setError("");
         setMessage("Payment confirmed.");
         window.history.replaceState({}, "", `/order/${nextOrder.orderNumber}${window.location.hash}`);
       } catch (nextError) {
@@ -142,7 +145,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
     }
 
     void confirmPayment();
-  }, [applyOrder, orderNumber]);
+  }, [applyOrder, checkoutSessionId, orderNumber]);
 
   useEffect(() => {
     if (!order?.paymentPending) {
@@ -382,6 +385,12 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   }
 
   if (!order) {
+    if (error) {
+      return <p className="text-danger">{error}</p>;
+    }
+    if (checkoutSessionId) {
+      return <p className="text-muted">Confirming payment...</p>;
+    }
     return <p className="text-danger">Order not found.</p>;
   }
 
