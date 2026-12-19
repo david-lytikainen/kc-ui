@@ -8,6 +8,7 @@ import Navigation from "./components/Navigation";
 import OrderPage from "./components/OrderPage";
 import PrivacyPolicy from "./components/PrivacyPolicy";
 import ProfilePage from "./components/ProfilePage";
+import justLogo from "./assets/JUSTLOGOkyra.svg";
 
 type AppView = "home" | "gallery" | "gallery_item" | "login" | "profile" | "order" | "privacy";
 const privacyPath = "/privacy-policy";
@@ -195,15 +196,25 @@ export default function App() {
       </main>
 
 
-      <footer className="mt-5 py-2 px-3 border-top text-center small" style={{ background: "#C1CBA5" }}>
-        <p className="small mb-2">- Kyra&apos;s Creations {new Date().getFullYear()} -</p>
-        <div className="d-flex justify-content-center gap-3">
-          <a className="text-decoration-none small" href={`mailto:${contactEmail}`}>Contact Us</a>
-          <a className="text-decoration-none small" href={privacyPath} onClick={showPrivacyPolicy}>Privacy Policy</a>
+      <footer className="mt-5 py-2 border-top text-center small" style={{ background: "#C1CBA5" }}>
+
+        <div className="container d-flex justify-content-between">
+          <img src={justLogo} style={{ height: "80px" }}></img>
+        
+          <div>
+            <p className="small mb-2">- Kyra&apos;s Creations {new Date().getFullYear()} -</p>
+            <div className="d-flex justify-content-center gap-3">
+              <a className="text-decoration-none small" href={`mailto:${contactEmail}`}>Contact Us</a>
+              <a className="text-decoration-none small" href={privacyPath} onClick={showPrivacyPolicy}>Privacy Policy</a>
+            </div>
+            <a className="d-inline-block fs-5 px-2 py-1" href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram">
+              <i className="fa-brands fa-instagram" aria-hidden="true" />
+            </a>
+          </div>
+          
+          <img src={justLogo} style={{ height: "80px" }}></img>
         </div>
-        <a className="d-inline-block fs-5 px-2 py-1" href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram">
-          <i className="fa-brands fa-instagram" aria-hidden="true" />
-        </a>
+
       </footer>
     </div>
   );
