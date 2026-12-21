@@ -32,26 +32,19 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
   const [inquiryEmail, setInquiryEmail] = useState("");
   const [inquiryBody, setInquiryBody] = useState("");
   const [isSendingInquiry, setIsSendingInquiry] = useState(false);
-  const [checkoutItemId, setCheckoutItemId] = useState<number | null>(null);
-  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
 
   const formatCurrency = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
   const slideCount = Math.max(1, Math.ceil(items.length / itemsPerSlide));
   const visibleItems = mode === "full"
     ? items
-    : items.length
-    ? Array.from({ length: Math.min(itemsPerSlide, items.length) }, (_, index) => items[(currentSlide * itemsPerSlide + index) % items.length])
-    : [];
+    : items.slice(currentSlide * itemsPerSlide, (currentSlide + 1) * itemsPerSlide);
   const handleBuy = async (itemId: number) => {
     try {
-      setIsStartingCheckout(true);
       setError("");
       const response = await galleryApi.createCheckout(itemId);
       window.location.href = response.url;
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to start checkout.");
-    } finally {
-      setIsStartingCheckout(false);
     }
   };
 
@@ -120,22 +113,6 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, [mode]);
-
-  // useEffect(() => {
-  //   if (mode === "full") {
-  //     return;
-  //   }
-
-  //   if (items.length <= itemsPerSlide) {
-  //     return;
-  //   }
-
-  //   const intervalId = window.setInterval(() => {
-  //     setCurrentSlide((current) => (current + 1) % slideCount);
-  //   }, 5000);
-
-  //   return () => window.clearInterval(intervalId);
-  // }, [items.length, itemsPerSlide, mode, slideCount]);
 
   return (
     <section id="gallery" className="g-2">
@@ -212,6 +189,17 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
       </div>
       ) : null}
 
+      {mode === "preview" && slideCount > 1 ? (
+        <div className="d-flex justify-content-center align-items-center gap-3 mt-3 pt-3 border-top">
+          <button className="btn btn-outline-secondary rounded-circle" type="button" aria-label="Previous gallery items" onClick={() => setCurrentSlide((current) => (current - 1 + slideCount) % slideCount)}>
+            <i className="fa-solid fa-arrow-left" aria-hidden="true" />
+          </button>
+          <span className="small text-muted" aria-live="polite">{currentSlide + 1} / {slideCount}</span>
+          <button className="btn btn-outline-secondary rounded-circle" type="button" aria-label="Next gallery items" onClick={() => setCurrentSlide((current) => (current + 1) % slideCount)}>
+            <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
 
     </section>
   );
