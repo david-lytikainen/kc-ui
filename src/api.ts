@@ -114,7 +114,6 @@ export type Order = {
   paymentPending: boolean;
   trackingLink: string | null;
   quoteItems: QuoteItem[];
-  customerConfirmedAt: string | null;
   createdAt: string;
   updatedAt: string;
   viewerIsAdmin: boolean;
@@ -134,7 +133,6 @@ export type OrderSummary = {
   categoryName: string;
   status: string;
   amountCents: number | null;
-  customerConfirmedAt: string | null;
   canOpen: boolean;
   createdAt: string;
   updatedAt: string;
@@ -269,7 +267,6 @@ export const orderApi = {
   createCheckout: (orderNumber: string) => request<{ url: string }>(`/orders/${orderNumber}/checkout`, { method: "POST" }),
   createGalleryInquiryCheckout: (orderNumber: string) => request<{ url: string }>(`/gallery-inquiries/${orderNumber}/checkout`, { method: "POST" }),
   confirmCheckout: (orderNumber: string, checkoutSessionId: string) => request<Order>(`/orders/${orderNumber}/confirm-payment`, { method: "POST", body: JSON.stringify({ checkoutSessionId }) }),
-  confirmReceived: (orderNumber: string) => request<Order>(`/orders/${orderNumber}/confirm-received`, { method: "POST" }),
   submitReview: (orderNumber: string, rating: number, body: string) => request<Order>(`/orders/${orderNumber}/review`, { method: "POST", body: JSON.stringify({ rating, body }) }),
   listAdmin: (token: string, page: number, pageSize: number) => request<PaginatedOrders>(`/admin/orders?page=${page}&page_size=${pageSize}`, { method: "GET" }, token),
   setQuote: (token: string, orderNumber: string, items: { label: string; amount: string }[]) => request<Order>(`/admin/orders/${orderNumber}/quote`, { method: "POST", body: JSON.stringify({ items }) }, token),

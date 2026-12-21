@@ -20,7 +20,7 @@ export default function PrivacyPolicy({ contactEmail, onHomeClick }: PrivacyPoli
           <h2 className="fs-5 fw-semibold">What we collect</h2>
           <ul className="mb-0">
             <li className="mb-2"><strong>Commissions and inquiries.</strong> A commission request includes your name, email address, phone number, artwork instructions, and size. You can also upload reference images. A gallery inquiry includes your email address and question.</li>
-            <li className="mb-2"><strong>Order activity.</strong> We store order numbers, quotes, messages, tracking details, delivery status, and receipt confirmations. If you leave a review, we store your rating, review text, and any reward code and redemption details.</li>
+            <li className="mb-2"><strong>Order activity.</strong> We store order numbers, quotes, messages, tracking details, and delivery status. If you leave a review, we store your rating, review text, and any reward code and redemption details.</li>
             <li className="mb-2"><strong>Checkout.</strong> Stripe collects card and billing details on its checkout page. We receive the information needed to handle the order, such as your name, email address, shipping details where applicable, payment status, amount, and checkout identifiers. Full card numbers and security codes are entered on Stripe&apos;s page.</li>
             <li><strong>Site use.</strong> Our hosting services may record technical details such as IP address, browser type, and request times to help operate and troubleshoot the site.</li>
           </ul>

@@ -397,7 +397,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                         <p className="mb-0 text-muted">{order.customerName} · {order.categoryName}</p>
                         <p className="mb-0 text-muted small">{order.customerEmail}</p>
                         <div className="d-flex align-items-center gap-2">
-                          <p className="mb-0 text-muted">Status: {order.status}</p>{order.customerConfirmedAt ? (<span className="badge rounded-circle bg-success-subtle text-success">✓</span>) : null}
+                          <p className="mb-0 text-muted">Status: {order.status}</p>
                         </div>
                         {order.amountCents !== null ? <p className="mb-0 text-muted">Amount: {(order.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</p> : null}
                         {order.canOpen ? <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onOpenOrder(order.orderNumber)}>Open order</button> : null}

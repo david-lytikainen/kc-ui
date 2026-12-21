@@ -64,7 +64,6 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const [saving, setSaving] = useState(false);
   const [trackingLink, setTrackingLink] = useState("");
   const [isConfirmingDelivered, setIsConfirmingDelivered] = useState(false);
-  const [isConfirmingReceived, setIsConfirmingReceived] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewBody, setReviewBody] = useState("");
   const [reviewError, setReviewError] = useState("");
@@ -345,18 +344,6 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
     }
   };
 
-  const handleConfirmReceived = async () => {
-    try {
-      clearFeedback();
-      const nextOrder = await orderApi.confirmReceived(orderNumber);
-      applyOrder(nextOrder);
-      setIsConfirmingReceived(false);
-      setMessage("Receipt confirmed.");
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Unable to confirm receipt.");
-    }
-  };
-
   const handleReviewSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextBody = reviewBody.trim();
@@ -444,15 +431,6 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
       <h2 className="mb-0 mt-3">{order.categoryName} for {order.customerName}</h2>
       <div className="text-muted small">Order {order.orderNumber}</div>
       <div className="text-muted small mb-3">{order.customerEmail} • {order.customerPhone}</div>
-
-
-      {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") && !order.customerConfirmedAt ? (
-      <div className="card p-3 d-grid gap-3">
-        <p className="fw-bold mb-0">Did you receive this order?</p>
-        <button className="btn btn-primary" type="button" onClick={() => void handleConfirmReceived()}>Confirm received</button>
-      </div>
-      ) : null}
-
 
 
       {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
