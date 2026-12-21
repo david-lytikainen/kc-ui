@@ -40,6 +40,8 @@ export default function CommissionRequestForm({ onOrderCreated }: CommissionRequ
   }, []);
 
   const isCustomCategory = draft.categoryId === "custom";
+  const isMissingRequiredField = [draft.customerName, draft.customerEmail, draft.customerPhone, draft.categoryId, draft.instructions, draft.size].some((value) => !value.trim());
+  const isMissingCustomCategoryName = isCustomCategory && !draft.customCategoryName.trim();
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     setDraft((current) => ({ ...current, files: Array.from(event.target.files ?? []).slice(0, 5) }));
@@ -50,10 +52,10 @@ export default function CommissionRequestForm({ onOrderCreated }: CommissionRequ
     try {
       setIsSubmitting(true);
       setError("");
-      if (!draft.customerName.trim() || !draft.customerEmail.trim() || !draft.customerPhone.trim() || !draft.categoryId || !draft.instructions.trim() || !draft.size.trim()) {
+      if (isMissingRequiredField) {
         throw new Error("Name, email, phone, service, instructions, and size are required.");
       }
-      if (isCustomCategory && !draft.customCategoryName.trim()) {
+      if (isMissingCustomCategoryName) {
         throw new Error("Custom service name is required.");
       }
       const order = await orderApi.submit(draft);
@@ -67,27 +69,27 @@ export default function CommissionRequestForm({ onOrderCreated }: CommissionRequ
   };
 
   return (
-    <section id="commission">
+    <section className="mt-5" id="commission">
       <div className="col-12 col-lg-8">
         <h2 className="h2 mb-0">Request a Commission</h2>
       </div>
       <form onSubmit={handleSubmit} className="col-12 card p-3 p-md-4 mt-2">
         <div className="row g-2">
-          <div className="col-12"><input className="form-control" required value={draft.customerName} onChange={(event) => setDraft((current) => ({ ...current, customerName: event.target.value }))} placeholder="Full name" /></div>
-          <div className="col-12"><input className="form-control" required value={draft.customerEmail} onChange={(event) => setDraft((current) => ({ ...current, customerEmail: normalizeEmailInput(event.target.value) }))} placeholder="Email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" /></div>
-          <div className="col-12"><input className="form-control" required value={draft.customerPhone} onChange={(event) => setDraft((current) => ({ ...current, customerPhone: formatPhoneInput(event.target.value) }))} placeholder="Phone Number" type="tel" inputMode="tel" maxLength={14} /></div>
+          <div className="col-12"><input className="form-control" required value={draft.customerName} onChange={(event) => setDraft((current) => ({ ...current, customerName: event.target.value }))} placeholder="*Full name" /></div>
+          <div className="col-12"><input className="form-control" required value={draft.customerEmail} onChange={(event) => setDraft((current) => ({ ...current, customerEmail: normalizeEmailInput(event.target.value) }))} placeholder="*Email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" /></div>
+          <div className="col-12"><input className="form-control" required value={draft.customerPhone} onChange={(event) => setDraft((current) => ({ ...current, customerPhone: formatPhoneInput(event.target.value) }))} placeholder="*Phone Number" type="tel" inputMode="tel" maxLength={14} /></div>
           <div className="col-12"><select className="form-select" required value={draft.categoryId} onChange={(event) => setDraft((current) => ({ ...current, categoryId: event.target.value }))}>
-            <option value="">Choose a service</option>
+            <option value="">*Choose a service</option>
             {categories.map((category) => <option key={category.id} value={String(category.id)}>{category.name}</option>)}
             <option value="custom">Custom</option>
           </select></div>
-          {isCustomCategory ? <div className="col-12"><input className="form-control" required value={draft.customCategoryName} onChange={(event) => setDraft((current) => ({ ...current, customCategoryName: event.target.value }))} placeholder="Custom service" /></div> : null}
-          <div className="col-12"><textarea className="form-control" style={{ resize: "none" }} required value={draft.instructions} onChange={(event) => setDraft((current) => ({ ...current, instructions: event.target.value }))} placeholder="Instructions" rows={4} /></div>
-          <div className="col-12"><input className="form-control" required value={draft.size} onChange={(event) => setDraft((current) => ({ ...current, size: event.target.value }))} placeholder="Size" /></div>
+          {isCustomCategory ? <div className="col-12"><input className="form-control" required value={draft.customCategoryName} onChange={(event) => setDraft((current) => ({ ...current, customCategoryName: event.target.value }))} placeholder="*Custom service" /></div> : null}
+          <div className="col-12"><textarea className="form-control" style={{ resize: "none" }} required value={draft.instructions} onChange={(event) => setDraft((current) => ({ ...current, instructions: event.target.value }))} placeholder="*Instructions" rows={4} /></div>
+          <div className="col-12"><input className="form-control" required value={draft.size} onChange={(event) => setDraft((current) => ({ ...current, size: event.target.value }))} placeholder="*Size" /></div>
           <div className="col-12 mt-3"><label className="form-label text-muted">Reference images, up to 5</label><input className="form-control" type="file" accept="image/*" multiple onChange={handleFileChange} />
           {draft.files.length ? <p className="text-muted mb-0">{draft.files.length} file(s) ready to upload.</p> : null}</div>
           {error ? <p className="text-danger mb-0">{error}</p> : null}
-          <div className="col-12"><button className="btn btn-primary w-100" type="submit" disabled={isSubmitting}>{isSubmitting ? "Submitting..." : "Submit"}</button></div>
+          <div className="col-12"><button className="btn btn-primary w-100 mt-3" type="submit" disabled={isSubmitting || isMissingRequiredField || isMissingCustomCategoryName}>{isSubmitting ? "Submitting..." : "Submit"}</button></div>
         </div>
       </form>
     </section>

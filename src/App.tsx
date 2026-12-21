@@ -157,7 +157,7 @@ export default function App() {
     setUser(null);
     showHome();
   };
-
+  const isMobile = window.innerWidth < 576;
   return (
     <div className="min-vh-100 d-flex flex-column">
       <Navigation
@@ -167,22 +167,22 @@ export default function App() {
         onHomeClick={showHome}
         onProfileClick={() => showProfile()}
       />
+
       <main className="container flex-grow-1 py-4 py-md-5">
         {authError ? <p className="text-danger mb-4">{authError}</p> : null}
         {view === "home" ? (
-          <div className="d-grid gap-5">
-            <section className="hero rounded-bottom-4 d-flex align-items-end">
-              <div className="text-light p-4 p-md-5">
-                <h1 className="hero-title">Kyra&apos;s Creations</h1>
-              </div>
-            </section>
-            <div>
-              <GalleryPreview refreshToken={galleryRefreshToken} onOpenFullGallery={showFullGallery} onOpenItem={openGalleryItem} onOpenOrder={openOrder} />
-            </div>
-            <div>
-              <CommissionRequestForm onOrderCreated={openOrder} />
-            </div>
+        <div className="d-grid gap-5">
+          <div className="hero p-2 p-sm-5 mt-4">
+            <object data="/assets/gpt-vines.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.06, 1.06)" : "scale(1.01, 1.02)"}` }}/>
           </div>
+          
+          <div>
+            <GalleryPreview refreshToken={galleryRefreshToken} onOpenFullGallery={showFullGallery} onOpenItem={openGalleryItem} onOpenOrder={openOrder} />
+          </div>
+          <div>
+            <CommissionRequestForm onOrderCreated={openOrder} />
+          </div>
+        </div>
         ) : null}
         {view === "gallery" ? <GalleryPreview mode="full" onOpenItem={openGalleryItem} onOpenOrder={openOrder} onBackToHome={showHome} /> : null}
         {view === "gallery_item" && galleryItemId !== null ? <GalleryItemPage itemId={galleryItemId} onBackToGallery={showFullGallery} onOpenOrder={openOrder} /> : null}
@@ -198,8 +198,8 @@ export default function App() {
 
       <footer className="mt-5 py-2 border-top text-center small" style={{ background: "#C1CBA5" }}>
 
-        <div className="container d-flex justify-content-between">
-          <img src={justLogo} style={{ height: "80px" }}></img>
+        <div className="container d-flex justify-content-between align-items-center">
+          <img src={justLogo} style={{ height: "55px" }}></img>
         
           <div>
             <p className="small mb-2">- Kyra&apos;s Creations {new Date().getFullYear()} -</p>
@@ -212,7 +212,7 @@ export default function App() {
             </a>
           </div>
           
-          <img src={justLogo} style={{ height: "80px" }}></img>
+          <img src={justLogo} style={{ height: "55px" }}></img>
         </div>
 
       </footer>

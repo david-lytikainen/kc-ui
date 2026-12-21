@@ -79,20 +79,21 @@ body {
 }
 
 .hero {
+  position: relative;
   min-height: clamp(300px, 42vh, 720px);
-  overflow: hidden;
-  background-image: linear-gradient(90deg, rgba(31, 51, 40, 0.78) 0%, rgba(31, 51, 40, 0.48) 38%, rgba(31, 51, 40, 0.08) 72%), url('./assets/nature-studio-hero.png');
+  background-image: url('./assets/inspiredbythecreator.svg');
   background-position: center;
-  background-size: cover;
-  box-shadow: var(--shadow);
-}
-
-.hero-title {
-  margin: 0 0 1.25rem;
-  font-family: var(--serif);
-  font-size: clamp(3.4rem, 11vw, 7.4rem);
-  line-height: 0.88;
-  font-weight: 500;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
+  box-shadow: 0 0px 10px 6px #5C6D6B;
+  /*      horizontal
+              vertical
+                  blur radius
+                      spread radius
+  
+  */
 }
 
 .form-control,
@@ -257,6 +258,15 @@ a {
   --bs-btn-hover-border-color: var(--bootstrap-danger-hover);
   --bs-btn-active-bg: var(--bootstrap-danger-hover);
   --bs-btn-active-border-color: var(--bootstrap-danger-hover);
+}
+
+/* Touch browsers can keep a button hovered after a tap. */
+@media (hover: none) {
+  .btn:where(:not(:focus-visible)) {
+    --bs-btn-hover-color: var(--bs-btn-color);
+    --bs-btn-hover-bg: var(--bs-btn-bg);
+    --bs-btn-hover-border-color: var(--bs-btn-border-color);
+  }
 }
 
 .text-primary { color: var(--bootstrap-primary) !important; }

@@ -123,6 +123,7 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
       </button>
       : null}
 
+      {mode === "preview" && <div className="mt-5"></div>}
       <div className="d-flex align-items-start gap-4 mt-2 mb-2">
         <h2>Gallery</h2>
         {mode === "preview" && onOpenFullGallery ? <button className="btn btn-outline-primary text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null}
@@ -190,13 +191,13 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
       ) : null}
 
       {mode === "preview" && slideCount > 1 ? (
-        <div className="d-flex justify-content-center align-items-center gap-3 mt-3 pt-3 border-top">
-          <button className="btn btn-outline-secondary rounded-circle" type="button" aria-label="Previous gallery items" onClick={() => setCurrentSlide((current) => (current - 1 + slideCount) % slideCount)}>
-            <i className="fa-solid fa-arrow-left" aria-hidden="true" />
+        <div className="d-flex justify-content-center align-items-center gap-3 mt-2">
+          <button className="btn btn-outline-secondary" type="button" onClick={() => setCurrentSlide((current) => (current - 1 + slideCount) % slideCount)}>
+            <i className="fa-solid fa-chevron-left"></i>
           </button>
           <span className="small text-muted" aria-live="polite">{currentSlide + 1} / {slideCount}</span>
-          <button className="btn btn-outline-secondary rounded-circle" type="button" aria-label="Next gallery items" onClick={() => setCurrentSlide((current) => (current + 1) % slideCount)}>
-            <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+          <button className="btn btn-outline-secondary" type="button" onClick={() => setCurrentSlide((current) => (current + 1) % slideCount)}>
+            <i className="fa-solid fa-chevron-right"></i>
           </button>
         </div>
       ) : null}
