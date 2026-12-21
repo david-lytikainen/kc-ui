@@ -181,7 +181,7 @@ export type CommissionDraft = {
   files: File[];
 };
 
-const apiBaseUrl = process.env.REACT_APP_API_BASE_URL ?? "http://localhost:8000";
+const apiBaseUrl = process.env.REACT_APP_API_BASE_URL ?? (process.env.NODE_ENV === "production" ? "/api" : "http://localhost:8000");
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const headers = new Headers(options.headers);
