@@ -12,7 +12,7 @@ type ProfilePageProps = {
 };
 
 const emptyDraft: GalleryDraft = { title: "", description: "", price: "" };
-const ordersPageSize = 5;
+const ordersPageSize = 6;
 type SelectedGalleryImage = {
   file: File;
   previewUrl: string;
@@ -22,14 +22,15 @@ function getOrderKindLabel(orderKind: string) {
   return { gallery: "Gallery order", gallery_inquiry: "Gallery inquiry" }[orderKind] ?? "Commission";
 }
 
-function formatRelativeAge(value: string) {
-  const createdAt = new Date(value);
+function formatRelativeAge(value: string, now: number) {
+  const hasTimezone = /(?:z|[+-]\d{2}:?\d{2})$/i.test(value);
+  const createdAt = new Date(hasTimezone ? value : `${value}Z`);
   const createdAtTime = createdAt.getTime();
   if (Number.isNaN(createdAtTime)) {
     return "";
   }
 
-  const diffMs = Date.now() - createdAtTime;
+  const diffMs = now - createdAtTime;
   if (diffMs < 60 * 1000) {
     return "just now";
   }
@@ -396,7 +397,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
         <>
           <section>
             <div>
-              <h3 className="mt-3 mb-3">Admin Tools</h3>
+              <h3 className="mt-3 mb-4">Admin Tools</h3>
             </div>
 
             <details id="all-orders" className="card overflow-hidden" open={window.location.hash === "#all-orders"}>
@@ -413,7 +414,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                         <div className="d-flex flex-wrap gap-2 align-items-center justify-content-between">
                           <p className="mb-0 fw-bold">{order.orderNumber}</p>
                           <div className="d-flex align-items-center gap-2 ms-auto">
-                            <p className="mb-0 text-muted small text-nowrap">{formatRelativeAge(order.createdAt)}</p>
+                            <p className="mb-0 text-muted small text-nowrap">{formatRelativeAge(order.createdAt, Date.now())}</p>
                             <span className="badge rounded-pill bg-light text-dark border">
                               {getOrderKindLabel(order.orderKind)}
                             </span>

@@ -31,6 +31,7 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
   const [itemsPerSlide, setItemsPerSlide] = useState(getItemsPerSlide);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [inquiryItemId, setInquiryItemId] = useState<number | null>(null);
+  const [inquiryItemTitle, setInquiryItemTitle] = useState<string>('');
   const [inquiryEmail, setInquiryEmail] = useState("");
   const [inquiryBody, setInquiryBody] = useState("");
   const [inquiryError, setInquiryError] = useState("");
@@ -57,8 +58,9 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
     }
   };
 
-  const openInquiry = (itemId: number) => {
+  const openInquiry = (itemId: number, itemTitle: string) => {
     setInquiryItemId(itemId);
+    setInquiryItemTitle(itemTitle);
     inquiryDialog.current?.showModal();
   };
 
@@ -148,12 +150,24 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
       </button>
       : null}
 
-      {mode === "preview" && <div className="mt-5"></div>}
-      <div className="d-flex align-items-start gap-4 mt-2 mb-2">
-        <h2>Gallery</h2>
-        {mode === "preview" && onOpenFullGallery ? <button className="btn btn-outline-primary text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null}
-      </div>
+      {mode === "preview" && <div className="mt-4 mt-sm-5"></div>}
+      {/* <div className="d-flex align-items-start gap-4 mt-2 mb-2"> */}
+        {/* {mode === "preview" && onOpenFullGallery ? <button className="btn btn-outline-primary text-start fw-bold" type="button" onClick={onOpenFullGallery}>View Full Gallery</button> : null} */}
+      {/* </div> */}
+      
+      <h2 className={`text-center ${mode === "preview" ? "mb-0" : ""}`}>Gallery</h2>
 
+      {mode === "preview" && 
+      <div className="text-center mb-1">
+        <a className="text-muted small" href="/gallery" onClick={(event) => {
+          if (!onOpenFullGallery || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onOpenFullGallery();
+          window.scrollTo(0, 0);
+        }}>View full Gallery</a>
+      </div>
+      }
+      
 
       {isLoading ? 
       <p className="text-muted"><LoadingStatus>Loading gallery...</LoadingStatus></p>
@@ -176,7 +190,7 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
 
               <div className="p-3">
                 <div className="d-flex justify-content-between">
-                  <button className="btn btn-link text-secondary p-0 text-start text-decoration-none fw-bold" type="button" onClick={() => onOpenItem?.(item.id)}>{item.title}</button>
+                  <button className="btn btn-link text-primary p-0 text-start text-decoration-none fw-bold" type="button" onClick={() => onOpenItem?.(item.id)}>{item.title}</button>
                   {item.priceCents !== null ? (
                     <div className="mb-0 fw-bold">{formatCurrency(item.priceCents)}</div>
                   ) : null}
@@ -187,7 +201,7 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
                   {item.priceCents !== null ? (
                   <div className="d-flex justify-content-between gap-2 align-items-center">
                     <div className="d-flex gap-1 align-items-center">
-                      <button className="btn btn-outline-primary btn-sm me-1 px-2" type="button" disabled={isSendingInquiry} onClick={() => openInquiry(item.id)}><i className="fa-solid fa-message" aria-hidden="true" /></button>
+                      <button className="btn btn-outline-primary btn-sm me-1 px-2" type="button" disabled={isSendingInquiry} onClick={() => openInquiry(item.id, item.title)}><i className="fa-solid fa-message" aria-hidden="true" /></button>
                       <PendingButton className="btn btn-primary btn-sm px-3" type="button" pending={checkoutItemId === item.id} disabled={checkoutItemId !== null} onClick={() => void handleBuy(item.id)}>Buy Now</PendingButton>
                     </div>
                   </div>
@@ -215,10 +229,11 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
         </div>
       ) : null}
 
+
       <dialog className="gallery-dialog border rounded-3 shadow p-3" ref={inquiryDialog} onClose={resetInquiry} onCancel={(event) => { if (isSendingInquiry) event.preventDefault(); }}>
         <form className="d-grid gap-2" onSubmit={handleInquiry}>
           <div className="d-flex align-items-start">
-            <div className="h5">Ask a question</div>
+            <div className="h5">Inquire about "{inquiryItemTitle}"</div>
             <button className="btn-close ms-auto" type="button" disabled={isSendingInquiry} onClick={closeInquiry} />
           </div>
           <input className="form-control" aria-label="Your email" required value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />

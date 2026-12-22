@@ -35,7 +35,7 @@ export default function Navigation({ isAuthenticated, onHomeClick, onProfileClic
         
         {/* <img src={justLogo} style={{ width: "100px", cursor: "pointer" }} onClick={onHomeClick}></img> */}
 
-        {isAuthenticated ? <div className={`position-absolute end-0 fw-bold me-3 rounded-circle d-flex align-items-center justify-content-center ${window.location.pathname === '/admin/profile' ? 'text-white' : 'border border-secondary'}`} style={{ width: "30px", height: "30px", backgroundColor: window.location.pathname === '/admin/profile' ? '#5f6f3a' : undefined, cursor: 'pointer' }} onClick={onProfileClick}>K</div> : null}
+        {isAuthenticated ? <div className={`position-absolute end-0 fw-bold me-3 rounded-circle d-flex align-items-center justify-content-center ${window.location.pathname === '/admin/profile' ? 'text-white' : 'border border-primary'}`} style={{ width: "30px", height: "30px", backgroundColor: window.location.pathname === '/admin/profile' ? '#586e6b' : undefined, cursor: 'pointer' }} onClick={onProfileClick}>K</div> : null}
       </div>
     </header>
   );

@@ -175,6 +175,7 @@ export type CommissionDraft = {
   categoryId: string;
   customCategoryName: string;
   instructions: string;
+  medium: string;
   size: string;
   files: File[];
 };
@@ -268,11 +269,17 @@ export const orderApi = {
     }
     formData.append("custom_category_name", draft.customCategoryName);
     formData.append("instructions", draft.instructions);
+    formData.append("medium", draft.medium.trim());
     formData.append("size", draft.size);
     draft.files.forEach((file) => formData.append("files", file));
     return request<Order>("/commissions", { method: "POST", body: formData });
   },
   get: (orderNumber: string, token?: string) => request<Order>(`/orders/${orderNumber}`, { method: "GET" }, token),
+  addImage: (orderNumber: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<OrderFile>(`/orders/${orderNumber}/images`, { method: "POST", body: formData });
+  },
   listComments: (orderNumber: string) => request<OrderComment[]>(`/orders/${orderNumber}/comments`, { cache: "no-store" }),
   createComment: (orderNumber: string, body: string, token?: string) => request<OrderComment>(`/orders/${orderNumber}/comments`, { method: "POST", body: JSON.stringify({ body }) }, token),
   updateComment: (orderNumber: string, commentId: number, body: string, token?: string) => request<OrderComment>(`/orders/${orderNumber}/comments/${commentId}`, { method: "PATCH", body: JSON.stringify({ body }) }, token),

@@ -1,6 +1,6 @@
 :root {
   --font-root: Inter, ui-sans-serif, system-ui, -apple-system;
-  --bg-navbar: #C1CBA5;
+  --bg-navbar: #F9FAF6;
   --bg-page: #fff;
   --bg-gallery-item: #fff;
   --bg-panel: #fff;
@@ -8,10 +8,10 @@
   --text-dark: #233129;
 
   /* Bootstrap state colors: adjust these to retheme buttons and feedback text. */
-  --bootstrap-primary: #5f6f3a;
-  --bootstrap-primary-hover: #4c582e;
-  --bootstrap-secondary: #4c582e;
-  --bootstrap-secondary-hover: #535c52;
+  --bootstrap-primary: #586e6b;
+  --bootstrap-primary-hover: #485A58;
+  --bootstrap-secondary: #798B89;
+  --bootstrap-secondary-hover: #697D7A;
   --bootstrap-success: #436f46;
   --bootstrap-success-hover: #345937;
   --bootstrap-danger: #8b342d;
@@ -82,13 +82,14 @@ body {
 .hero {
   position: relative;
   min-height: clamp(300px, 42vh, 720px);
+  background-color: #586e6b;
+  background-clip: padding-box;
   background-image: url('./assets/inspiredbythecreator.svg');
   background-position: center;
   background-size: contain;
   background-repeat: no-repeat;
   background-origin: content-box;
-  background-clip: content-box;
-  box-shadow: 0 -2px 10px 3px #5C6D6B;
+  box-shadow: 0 -1px 4px 2px #586e6b;
   /*      horizontal
               vertical
                   blur radius
@@ -118,6 +119,23 @@ body {
   aspect-ratio: 4 / 3;
   object-fit: cover;
   background: var(--linen);
+}
+
+.gallery-item-image {
+  max-height: 60vh;
+  max-height: 60svh;
+  object-fit: contain;
+  background: var(--linen);
+}
+
+@media (hover: hover) {
+  .gallery-item-image-frame {
+    overflow: hidden;
+    cursor: zoom-in;
+  }
+
+  .gallery-item-image { transition: transform 220ms ease; }
+  .gallery-item-image:hover { transform: scale(1.9); }
 }
 
 .thumbnail-button {
@@ -326,6 +344,7 @@ a {
   --bs-alert-link-color: var(--bootstrap-danger);
 }
 .order-wizard { max-width: 48rem; }
+.order-image-thumbnail { width: 112px; height: 88px; }
 .order-comment-list { max-height: min(26rem, 50vh); }
 .order-comment-admin { background-color: #e2e8df; }
 .order-steps { display: flex; list-style: none; margin: 0; padding: 0; }

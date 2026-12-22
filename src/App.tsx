@@ -178,7 +178,7 @@ export default function App() {
             {/* <object data="/assets/gpt-half.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.06, 1.06)" : "scale(1.01, 1.02)"}` }}/> */}
             <object data="/assets/gpt-sides.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.03, 1.03)" : "scale(1.01, 1.02)"}` }}/>
           </div>
-          <a className="btn btn-primary w-100 mt-1 mb-5 delayed-show" href="#commission">Request a Commission</a>
+          <a className="btn btn-outline-primary w-100 mt-1 mb-5 delayed-show" href="#commission">Request a Commission</a>
           
           <div className="mb-5">
             <GalleryPreview refreshToken={galleryRefreshToken} onOpenFullGallery={showFullGallery} onOpenItem={openGalleryItem} onOpenOrder={openOrder} />
@@ -200,7 +200,7 @@ export default function App() {
       </main>
 
 
-      <footer className="mt-5 py-2 border-top text-center small" style={{ background: "#C1CBA5" }}>
+      <footer className="mt-5 py-2 border-top text-center small" style={{ background: "#F9FAF6" }}>
         <div className="container d-flex justify-content-between align-items-center">
           <img src={justLogo} style={{ height: "55px" }}></img>
         

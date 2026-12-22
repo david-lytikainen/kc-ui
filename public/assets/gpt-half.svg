@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 1212 1012" preserveAspectRatio="none" fill="#5C6D6B" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 1212 1012" preserveAspectRatio="none" fill="#586e6b" aria-hidden="true">
   <title>Kyra’s Creations · Open corners</title>
   <desc>Two flowering vines reach from the top left and bottom right to the middle of each adjoining edge.</desc>
   <style>
@@ -87,7 +87,7 @@
   <path id="sliver" d="M-2 0 Q19 -12 39 -9 Q71 -4 100 -17 Q71 -1 45 5 Q19 11 -2 0Z"/>
   <!-- A magnolia opening from the same cup as the monogram's upper flower. -->
   <g id="magnolia" stroke-linecap="round" stroke-linejoin="round">
-    <path fill="none" stroke="#5C6D6B" stroke-width="3.8" d="
+    <path fill="none" stroke="#586e6b" stroke-width="3.8" d="
       M-5 1 Q-39 -1 -45 -57 Q-34 -57 -24 -45
       M-33 -53 Q-37 -89 -31 -80 Q-22 -73 -15 -56
       M-27 -30 Q-25 -56 -2 -71 Q3 -60 4 -42
@@ -102,7 +102,7 @@
       M-37 -37 L-35 -31 L-36 -27Z M-14 -44 L-11 -51 L-12 -45Z M12 -29 L23 -37 L17 -30Z M24 -13 L31 -12 L28 -11Z"/>
   </g>
   <g id="aster" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke="#5C6D6B" stroke-width="4" fill="none" d="
+    <path stroke="#586e6b" stroke-width="4" fill="none" d="
       M0 0 Q-14 -33 -4 -64 Q17 -49 13 -14
       M-6 -40 Q-26 -67 -33 -63 C-36 -42 -33 -27 -19 -14
       M-31 -43 Q-50 -56 -51 -54 Q-53 -41 -41 -30
@@ -122,7 +122,7 @@
     L71 -24 Q80 -21 82 -16 Q89 -21 100 -24 L88 -13 L99 -12 L83 -9 L93 -5 Q84 -3 76 -6
     L72 -5 L85 1 Q75 3 63 -3 L58 -2 L69 6 Q59 6 48 0 L42 0 Q49 4 53 12 Q44 11 33 1
     L26 1 Q34 9 34 15 Q22 10 16 1 L-2 2Z"/>
-  <g id="twig" stroke="#5C6D6B" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3">
+  <g id="twig" stroke="#586e6b" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3">
     <path d="M-1 0 Q17 -8 46 -4 L70 -6 M16 -4 L21 -10 M26 -5 L31 -2 M49 -5 L52 -9 M52 -4 L58 -2"/>
     <path d="M21 -10 C20 -24 38 -40 42 -33 C46 -27 32 -14 21 -10Z
       M31 -2 C50 -2 66 13 58 17 C50 21 40 12 31 -2Z
@@ -130,17 +130,17 @@
       M57 -2 C78 -3 89 10 83 13 Q75 18 57 -2Z
       M68 -6 Q101 -26 104 -14 Q106 -5 68 -6Z"/>
   </g>
-  <g id="bud" stroke="#5C6D6B" fill="none" stroke-width="3.6" stroke-linejoin="round">
+  <g id="bud" stroke="#586e6b" fill="none" stroke-width="3.6" stroke-linejoin="round">
     <path d="M-1 0 Q25 -9 50 0 Q95 -29 102 -13 Q104 1 51 1
       M48 0 C59 -16 74 -40 80 -31 Q85 -17 48 0
       M52 1 C61 0 90 7 85 17 Q77 25 52 1Z"/>
-    <path fill="#5C6D6B" stroke="none" d="M15 -3 Q35 -18 44 -24 L35 -6 L55 -2 L47 3 L37 3 L53 12 Q42 11 30 2L17 -1Z"/>
+    <path fill="#586e6b" stroke="none" d="M15 -3 Q35 -18 44 -24 L35 -6 L55 -2 L47 3 L37 3 L53 12 Q42 11 30 2L17 -1Z"/>
   </g>
   </defs>
 <g class="north">
   <g class="wing">
     <g class="first">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:513;--at:0;--run:1" d="M54 55 C86 21 117 32 168 42 C224 53 257 19 320 30 S422 47 477 33 Q518 22 550 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:513;--at:0;--run:1" d="M54 55 C86 21 117 32 168 42 C224 53 257 19 320 30 S422 47 477 33 Q518 22 550 34"/>
       <g transform="translate(103 32.02) rotate(-13) scale(0.68 0.55)">
         <use class="leaf" style="--at:0.11" href="#laurel"/>
       </g>
@@ -159,7 +159,7 @@
       <g transform="translate(286 28.04) rotate(38) scale(0.46 0.46)">
         <use class="leaf" style="--at:0.47" href="#flame"/>
       </g>
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="2.6" style="--length:225;--at:0.31;--run:0.31" d="M206 43.28 C260 32 307 78 350 79 C381 80 388 54 371 53 Q359 53 362 65"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="2.6" style="--length:225;--at:0.31;--run:0.31" d="M206 43.28 C260 32 307 78 350 79 C381 80 388 54 371 53 Q359 53 362 65"/>
       <g transform="translate(256.15 46.81) rotate(57) scale(0.5 -0.5)">
         <use class="leaf" style="--at:0.39" href="#sliver"/>
       </g>
@@ -189,7 +189,7 @@
       </g>
     </g>
     <g transform="translate(550 0)" class="insert m1" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C45 48 92 47 160 34 S249 19 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C45 48 92 47 160 34 S249 19 300 34"/>
       <g transform="translate(12 37.36) rotate(-22) scale(0.62 0.62)">
         <use class="leaf" style="--at:0.04" href="#willow"/>
       </g>
@@ -213,14 +213,14 @@
       </g>
     </g>
     <g transform="translate(850 0)" class="insert m2" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:307;--at:0;--run:1" d="M0 34 C49 50 114 31 165 26 C225 21 259 24 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:307;--at:0;--run:1" d="M0 34 C49 50 114 31 165 26 C225 21 259 24 300 34"/>
       <g transform="translate(3 34.93) rotate(-17) scale(0.66 0.66)">
         <use class="leaf" style="--at:0.01" href="#spear"/>
       </g>
       <g transform="translate(32 39.86) rotate(42) scale(0.57 0.57)">
         <use class="leaf" style="--at:0.11" href="#spear"/>
       </g>
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="2.62" style="--length:201;--at:0.24;--run:0.59" d="M72 38.91 C118 28 142 95 202 75 C229 66 219 45 205 53 Q199 56 204 63"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="2.62" style="--length:201;--at:0.24;--run:0.59" d="M72 38.91 C118 28 142 95 202 75 C229 66 219 45 205 53 Q199 56 204 63"/>
       <g transform="translate(102.58 42.44) rotate(58) scale(0.5 -0.5)">
         <use class="leaf" style="--at:0.33" href="#sliver"/>
       </g>
@@ -244,7 +244,7 @@
       </g>
     </g>
     <g transform="translate(1150 0)" class="insert m3" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C68 56 97 30 148 27 C212 23 244 21 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C68 56 97 30 148 27 C212 23 244 21 300 34"/>
       <g transform="translate(16 38.49) rotate(-23) scale(0.64 0.54)">
         <use class="leaf" style="--at:0.05" href="#laurel"/>
       </g>
@@ -268,7 +268,7 @@
       </g>
     </g>
     <g transform="translate(1450 0)" class="insert m4" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C49 47 101 48 175 30 Q248 14 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C49 47 101 48 175 30 Q248 14 300 34"/>
       <g transform="translate(7 35.77) rotate(46) scale(0.56 0.56)">
         <use class="leaf" style="--at:0.02" href="#laurel"/>
       </g>
@@ -297,7 +297,7 @@
       </g>
     </g>
     <g transform="matrix(0 1 1 0 0 0)" class="vertical">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.15" style="--length:533;--at:0;--run:1" d="M55 54 C87 19 111 39 149 29 C184 20 184 9 222 9 C270 9 284 27 329 32 C405 43 422 18 471 33 C507 44 504 78 482 76 Q468 74 472 62 Q475 56 480 61"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.15" style="--length:533;--at:0;--run:1" d="M55 54 C87 19 111 39 149 29 C184 20 184 9 222 9 C270 9 284 27 329 32 C405 43 422 18 471 33 C507 44 504 78 482 76 Q468 74 472 62 Q475 56 480 61"/>
       <g transform="translate(108 32.03) rotate(-20) scale(0.66 0.57)">
         <use class="leaf" style="--at:0.11" href="#willow"/>
       </g>
@@ -342,7 +342,7 @@
       <g transform="translate(44 46) rotate(181) scale(0.32 0.32)">
         <use class="leaf" style="--at:0.04" href="#sliver"/>
       </g>
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="5.3" style="--length:19;--at:0.02;--run:0.04" d="M54 54 Q56 58 64 64"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="5.3" style="--length:19;--at:0.02;--run:0.04" d="M54 54 Q56 58 64 64"/>
       <g transform="translate(63 63) rotate(136) scale(0.97 0.97)">
         <use class="bloom" style="--at:0.05" href="#magnolia"/>
       </g>
@@ -358,7 +358,7 @@
 <g transform="translate(1200 1000) rotate(180)" class="south">
   <g class="wing">
     <g class="first">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:513;--at:0;--run:1" d="M54 55 C86 21 117 32 168 42 C224 53 257 19 320 30 S422 47 477 33 Q518 22 550 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:513;--at:0;--run:1" d="M54 55 C86 21 117 32 168 42 C224 53 257 19 320 30 S422 47 477 33 Q518 22 550 34"/>
       <g transform="translate(97 32.38) rotate(-19) scale(0.68 0.6)">
         <use class="leaf" style="--at:0.1" href="#blade"/>
       </g>
@@ -377,7 +377,7 @@
       <g transform="translate(289 27.89) rotate(32) scale(0.45 0.45)">
         <use class="leaf" style="--at:0.48" href="#open"/>
       </g>
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="2.6" style="--length:225;--at:0.31;--run:0.31" d="M206 43.28 C260 32 307 78 350 79 C381 80 388 54 371 53 Q359 53 362 65"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="2.6" style="--length:225;--at:0.31;--run:0.31" d="M206 43.28 C260 32 307 78 350 79 C381 80 388 54 371 53 Q359 53 362 65"/>
       <g transform="translate(256.15 46.81) rotate(57) scale(0.5 -0.5)">
         <use class="leaf" style="--at:0.39" href="#sliver"/>
       </g>
@@ -407,7 +407,7 @@
       </g>
     </g>
     <g transform="translate(550 0)" class="insert m1" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C45 48 92 47 160 34 S249 19 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C45 48 92 47 160 34 S249 19 300 34"/>
       <g transform="translate(12 37.36) rotate(-22) scale(0.62 0.62)">
         <use class="leaf" style="--at:0.04" href="#blade"/>
       </g>
@@ -431,14 +431,14 @@
       </g>
     </g>
     <g transform="translate(850 0)" class="insert m2" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:307;--at:0;--run:1" d="M0 34 C49 50 114 31 165 26 C225 21 259 24 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:307;--at:0;--run:1" d="M0 34 C49 50 114 31 165 26 C225 21 259 24 300 34"/>
       <g transform="translate(3 34.93) rotate(-17) scale(0.66 0.66)">
         <use class="leaf" style="--at:0.01" href="#laurel"/>
       </g>
       <g transform="translate(32 39.86) rotate(42) scale(0.57 0.57)">
         <use class="leaf" style="--at:0.11" href="#blade"/>
       </g>
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="2.62" style="--length:201;--at:0.24;--run:0.59" d="M72 38.91 C118 28 142 95 202 75 C229 66 219 45 205 53 Q199 56 204 63"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="2.62" style="--length:201;--at:0.24;--run:0.59" d="M72 38.91 C118 28 142 95 202 75 C229 66 219 45 205 53 Q199 56 204 63"/>
       <g transform="translate(102.58 42.44) rotate(58) scale(0.5 -0.5)">
         <use class="leaf" style="--at:0.33" href="#sliver"/>
       </g>
@@ -462,7 +462,7 @@
       </g>
     </g>
     <g transform="translate(1150 0)" class="insert m3" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C68 56 97 30 148 27 C212 23 244 21 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C68 56 97 30 148 27 C212 23 244 21 300 34"/>
       <g transform="translate(16 38.49) rotate(-23) scale(0.64 0.54)">
         <use class="leaf" style="--at:0.05" href="#willow"/>
       </g>
@@ -486,7 +486,7 @@
       </g>
     </g>
     <g transform="translate(1450 0)" class="insert m4" display="none">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C49 47 101 48 175 30 Q248 14 300 34"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.6" style="--length:308;--at:0;--run:1" d="M0 34 C49 47 101 48 175 30 Q248 14 300 34"/>
       <g transform="translate(7 35.77) rotate(46) scale(0.56 0.56)">
         <use class="leaf" style="--at:0.02" href="#spear"/>
       </g>
@@ -515,7 +515,7 @@
       </g>
     </g>
     <g transform="matrix(0 1 1 0 0 0)" class="vertical">
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="4.15" style="--length:533;--at:0;--run:1" d="M55 54 C87 19 111 39 149 29 C184 20 184 9 222 9 C270 9 284 27 329 32 C405 43 422 18 471 33 C507 44 504 78 482 76 Q468 74 472 62 Q475 56 480 61"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="4.15" style="--length:533;--at:0;--run:1" d="M55 54 C87 19 111 39 149 29 C184 20 184 9 222 9 C270 9 284 27 329 32 C405 43 422 18 471 33 C507 44 504 78 482 76 Q468 74 472 62 Q475 56 480 61"/>
       <g transform="translate(107 32.02) rotate(-22) scale(0.53 -0.53)">
         <use class="leaf" style="--at:0.11" href="#bud"/>
       </g>
@@ -560,7 +560,7 @@
       <g transform="translate(44 46) rotate(181) scale(0.32 0.32)">
         <use class="leaf" style="--at:0.04" href="#sliver"/>
       </g>
-      <path class="stem" fill="none" stroke="#5C6D6B" stroke-linecap="round" stroke-width="5.3" style="--length:19;--at:0.02;--run:0.04" d="M54 54 Q56 58 64 64"/>
+      <path class="stem" fill="none" stroke="#586e6b" stroke-linecap="round" stroke-width="5.3" style="--length:19;--at:0.02;--run:0.04" d="M54 54 Q56 58 64 64"/>
       <g transform="translate(63 63) rotate(133) scale(0.97 0.97)">
         <use class="bloom" style="--at:0.05" href="#magnolia"/>
       </g>

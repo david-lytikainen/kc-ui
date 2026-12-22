@@ -27,6 +27,8 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
   const formatCurrency = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
   const activeImage = item?.images[activeImageIndex] ?? null;
 
+  const isMobile = window.innerWidth < 576;
+
   const handleBuy = async () => {
     if (!item || isStartingCheckout) {
       return;
@@ -116,12 +118,11 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
 
       {!isLoading && item ? (
       <div className="row g-4">
-        <div className="col-12 col-lg-7 d-grid gap-3">
-          <div className="card p-2 d-inline-block mw-100 overflow-hidden">
+        <div className="col-12 col-lg-7 d-grid">
+          <div className="card p-2 d-inline-block mw-100">
             {activeImage ? (
               <div
-                className="d-flex justify-content-center align-items-center d-inline-block mw-100 overflow-hidden p-2"
-                style={{ cursor: "zoom-in", minHeight: 240, maxHeight: "70vh" }}
+                className="gallery-item-image-frame d-flex justify-content-center align-items-center p-2"
                 onMouseMove={(event) => {
                   const bounds = event.currentTarget.getBoundingClientRect();
                   const x = ((event.clientX - bounds.left) / bounds.width) * 100;
@@ -132,23 +133,28 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
                   setZoomOrigin("50% 50%");
                 }}
               >
-                <img src={activeImage.imageUrl} alt={item.title} className="d-block mw-100" style={{ width: "auto", maxWidth: "100%", maxHeight: "70vh", objectFit: "contain", background: "var(--linen)", transition: "transform 220ms ease", transformOrigin: zoomOrigin }}
-                  onMouseEnter={(event) => { event.currentTarget.style.transform = "scale(1.9)"; }}
-                  onMouseLeave={(event) => { event.currentTarget.style.transform = "scale(1)"; }}
-                />
+                <img className="gallery-item-image d-block mw-100 w-auto h-auto" src={activeImage.imageUrl} alt={item.title} style={{ transformOrigin: zoomOrigin }} />
               </div>
             ) : null}
           </div>
+          <div className="text-muted text-center small">
+            {isMobile ? 
+            "" : 
+            "Hover over the image to zoom"
+            }
+          </div>
           {item.images.length > 1 ? (
-            <div className="d-flex flex-wrap gap-2">
-              {item.images.map((image, index) => (
-                <button key={image.id} className={`thumbnail-button ${index === activeImageIndex ? "active" : ""}`} type="button" onClick={() => setActiveImageIndex(index)}>
-                  <img className="thumbnail-image" src={image.imageUrl} alt={`${item.title} preview ${index + 1}`} />
-                </button>
-              ))}
-            </div>
+          <div className="d-flex flex-wrap gap-2 mt-2">
+            {item.images.map((image, index) => (
+              <button key={image.id} className={`thumbnail-button ${index === activeImageIndex ? "active" : ""}`} type="button" onClick={() => setActiveImageIndex(index)}>
+                <img className="thumbnail-image" src={image.imageUrl} alt={`${item.title} preview ${index + 1}`} />
+              </button>
+            ))}
+          </div>
           ) : null}
         </div>
+
+
 
         <div className="col-12 col-lg-5 d-grid gap-3 align-content-start">
           <div className="d-grid gap-2">
@@ -156,7 +162,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
             <p className="text-muted lh-lg">{item.description}</p>
 
             {item.priceCents !== null ? 
-            <div className="d-flex align-items-center">
+            <div className="d-flex align-items-start">
               <div className="h3">{formatCurrency(item.priceCents)}</div> 
               <PendingButton className="btn btn-primary btn-sm ms-3" type="button" pending={isStartingCheckout} onClick={() => void handleBuy()}>Buy Now</PendingButton>
             </div>
@@ -167,8 +173,8 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
           {item.priceCents !== null ? (
             <details className="card p-3">
               <summary className="fw-bold">Ask a question</summary>
-              <input className="form-control mt-2" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
-              <textarea className="form-control mt-1" style={{ resize: "none" }} value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Ask a question" rows={2} />                  
+              <input className="form-control mt-3" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
+              <textarea className="form-control mt-1" style={{ resize: "none" }} value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Question" rows={2} />                  
               <PendingButton className="btn btn-primary w-100 mt-1" type="button" pending={isSendingInquiry} onClick={() => void handleInquiry()}>Send question</PendingButton>
             </details>
           ) : null}

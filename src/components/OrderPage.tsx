@@ -1,5 +1,5 @@
-import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Order, orderApi } from "../api";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Order, orderApi, OrderFile } from "../api";
 import LoadingStatus from "./LoadingStatus";
 import PendingButton from "./PendingButton";
 
@@ -41,7 +41,6 @@ function timelineStatus(orderKind: string, status: string) {
 }
 
 export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPageProps) {
-  const checkoutSessionId = new URLSearchParams(window.location.search).get("checkout_session_id");
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -63,7 +62,11 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const [quoteItems, setQuoteItems] = useState<QuoteDraftItem[]>([{ label: "", amount: "" }]);
   const editorDialog = useRef<HTMLDialogElement>(null);
   const imageDialog = useRef<HTMLDialogElement>(null);
-  const [selectedImage, setSelectedImage] = useState<{ id: number; fileName: string; fileUrl: string } | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const [selectedImage, setSelectedImage] = useState<OrderFile | null>(null);
+  const [addedImages, setAddedImages] = useState<OrderFile[]>([]);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [imageFeedback, setImageFeedback] = useState<{ text: string; isError: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
   const [trackingLink, setTrackingLink] = useState("");
@@ -112,43 +115,42 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   }, [clearFinishedEmailChecks, orderNumber]);
 
   useEffect(() => {
+    let isActive = true;
+
     async function loadOrder() {
+      const checkoutSessionId = new URLSearchParams(window.location.search).get("checkout_session_id");
       try {
         setIsLoading(true);
         clearFeedback();
-        applyOrder(await orderApi.get(orderNumber, authToken));
+        if (checkoutSessionId) {
+          const confirmed = await orderApi.confirmCheckout(orderNumber, checkoutSessionId).catch((nextError) => {
+            if (isActive) setError(nextError instanceof Error ? nextError.message : "Unable to confirm payment.");
+            return null;
+          });
+          if (!isActive) return;
+          if (confirmed) {
+            window.history.replaceState({}, "", `/order/${confirmed.orderNumber}${window.location.hash}`);
+            applyOrder(confirmed);
+            setMessage("Payment confirmed.");
+            if (!authToken) return;
+          }
+        }
+        const nextOrder = await orderApi.get(orderNumber, authToken);
+        if (isActive) applyOrder(nextOrder);
       } catch (nextError) {
-        if (!checkoutSessionId) {
+        if (isActive && !checkoutSessionId) {
           setError(nextError instanceof Error ? nextError.message : "Unable to load order.");
         }
       } finally {
-        setIsLoading(false);
+        if (isActive) setIsLoading(false);
       }
     }
 
     void loadOrder();
-  }, [applyOrder, authToken, checkoutSessionId, orderNumber]);
-
-  useEffect(() => {
-    if (!checkoutSessionId) {
-      return;
-    }
-    const sessionId = checkoutSessionId;
-
-    async function confirmPayment() {
-      try {
-        const nextOrder = await orderApi.confirmCheckout(orderNumber, sessionId);
-        applyOrder(nextOrder);
-        setError("");
-        setMessage("Payment confirmed.");
-        window.history.replaceState({}, "", `/order/${nextOrder.orderNumber}${window.location.hash}`);
-      } catch (nextError) {
-        setError(nextError instanceof Error ? nextError.message : "Unable to confirm payment.");
-      }
-    }
-
-    void confirmPayment();
-  }, [applyOrder, checkoutSessionId, orderNumber]);
+    return () => {
+      isActive = false;
+    };
+  }, [applyOrder, authToken, orderNumber]);
 
   useEffect(() => {
     if (!order?.paymentPending) {
@@ -159,6 +161,12 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
     }, 3000);
     return () => window.clearTimeout(timeoutId);
   }, [order?.paymentPending, reloadOrder]);
+
+  useEffect(() => {
+    if (!imageFeedback || imageFeedback.isError) return;
+    const timeoutId = window.setTimeout(() => setImageFeedback(null), 3000);
+    return () => window.clearTimeout(timeoutId);
+  }, [imageFeedback]);
 
   useEffect(() => {
     if (!pendingEmailCommentIds.length) {
@@ -382,6 +390,23 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
     }
   };
 
+  const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || isUploadingImage) return;
+    setIsUploadingImage(true);
+    setImageFeedback(null);
+    try {
+      const image = await orderApi.addImage(orderNumber, file);
+      setAddedImages((current) => [...current, image]);
+      setImageFeedback({ text: "Image added", isError: false });
+    } catch (nextError) {
+      setImageFeedback({ text: nextError instanceof Error ? nextError.message : "Unable to upload the image.", isError: true });
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
+
   if (isLoading) {
     return <p className="text-muted"><LoadingStatus>Loading order...</LoadingStatus></p>;
   }
@@ -389,9 +414,6 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   if (!order) {
     if (error) {
       return <p className="text-danger">{error}</p>;
-    }
-    if (checkoutSessionId) {
-      return <p className="text-muted"><LoadingStatus>Confirming payment...</LoadingStatus></p>;
     }
     return <p className="text-danger">Order not found.</p>;
   }
@@ -409,6 +431,9 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const canAddQuoteItem = Boolean(lastQuoteItem?.label.trim() && lastQuoteItem?.amount.trim());
   const canPay = !viewerIsAdmin && (stage === "Payment" || isGalleryInquiry) && !!order.quoteAmountCents;
   const submittedReview = order.review;
+  const shippingAddress = [order.shippingName, order.shippingLine1, order.shippingLine2, order.shippingCity,
+    [order.shippingState, order.shippingPostalCode].filter(Boolean).join(" "), order.shippingCountry].filter(Boolean).join(", ");
+  const orderImages = [...order.files, ...addedImages.filter((image) => !order.files.some((file) => file.id === image.id))];
 
   function openEditor() {
     clearFeedback();
@@ -417,16 +442,16 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
     editorDialog.current?.showModal();
   }
 
-  function openImage(file: { id: number; fileName: string; fileUrl: string }) {
+  function openImage(file: OrderFile) {
     setSelectedImage(file);
     imageDialog.current?.showModal();
   }
 
   function moveImage(direction: -1 | 1) {
-    if (!selectedImage || !order || !order.files.length) return;
-    const currentIndex = order.files.findIndex(file => file.id === selectedImage.id);
-    const nextIndex = (currentIndex + direction + order.files.length) % order.files.length;
-    setSelectedImage(order.files[nextIndex]);
+    if (!selectedImage || !orderImages.length) return;
+    const currentIndex = orderImages.findIndex(file => file.id === selectedImage.id);
+    const nextIndex = (currentIndex + direction + orderImages.length) % orderImages.length;
+    setSelectedImage(orderImages[nextIndex]);
   }
 
   return (
@@ -443,48 +468,68 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
           <span className="step-dot" />{step}
         </li>)}
       </ol>
-      <h2 className="mb-0 mt-3">{order.categoryName} for {order.customerName}</h2>
+
+
+      <h2 className="mb-0 mt-5">{order.categoryName} for {order.customerName}</h2>
       <div className="text-muted small">Order {order.orderNumber}</div>
-      <div className="text-muted small mb-3">{order.customerEmail} • {order.customerPhone}</div>
+      <div className="text-muted small mb-3">
+        <div>{order.customerEmail}{order.customerPhone && ` • ${order.customerPhone}`}</div>
+        {viewerIsAdmin && shippingAddress && <div>Ship to: {shippingAddress}</div>}
+      </div>
+
+
+      
+      {viewerIsAdmin && submittedReview && (
+      <section className="card p-3 my-3">
+        <div className="d-flex align-items-end justify-content-between">
+          <h3 className="fs-6 fw-bold mb-0">Customer review</h3>
+          <div className="text-muted small mt-1">{new Date(submittedReview.createdAt).toLocaleString()}</div>
+        </div>
+          <div className="d-flex gap-1 text-primary mt-3" role="img">
+            {reviewRatings.map((rating) => <i key={rating} className={`${rating <= submittedReview.rating ? "fa-solid" : "fa-regular"} fa-star`} aria-hidden="true" />)}
+          </div>
+        <p className="mb-0 text-break mt-2">{submittedReview.body}</p>
+      </section>
+      )}
 
 
       {!viewerIsAdmin && !isGalleryInquiry && (order.status === "Delivered" || order.status === "delivered") ? (
       <section className="card p-3 my-3">
         <h3 className="fs-6 fw-bold mb-0" id="order-review-heading">Leave a review</h3>
         {submittedReview ? (
-          <article className="card p-3 d-grid gap-2 mt-3">
-            <div className="d-flex gap-1 text-primary" role="img" aria-label={`${submittedReview.rating} out of 5 stars`}>
+        <article className="card p-3 d-grid gap-2 mt-3">
+          <div className="d-flex gap-1 text-primary" role="img">
+            {reviewRatings.map((rating) => (
+            <i key={rating} className={`${rating <= submittedReview.rating ? "fa-solid" : "fa-regular"} fa-star`} aria-hidden="true" />
+            ))}
+          </div>
+          <p className="mb-0 text-break">{submittedReview.body}</p>
+          {submittedReview.discountAwarded && submittedReview.discountCode && (
+            <p className="mb-0 small text-success">Your 10% reward code: <strong>{submittedReview.discountCode}</strong>.<br></br> Enter it in Stripe Checkout.</p>
+          )}
+        </article>
+        ) : order.canLeaveReview ? (
+        <form onSubmit={handleReviewSubmit} className="">
+          <div className="text-muted small mt-1">
+            {order.reviewDiscountEligible ? "Earn 10% off your next purchase!" : ""}
+          </div>
+          <fieldset className="review-rating mt-2" disabled={isSubmittingReview}>
+            <div className="d-flex justify-content-center">
               {reviewRatings.map((rating) => (
-                <i key={rating} className={`${rating <= submittedReview.rating ? "fa-solid" : "fa-regular"} fa-star`} aria-hidden="true" />
+              <div key={rating}>
+                <input className="btn-check" type="radio" name="review-rating" id={`review-rating-${rating}`} value={rating} checked={reviewRating === rating} onChange={() => setReviewRating(rating)}/>
+                <label className="btn border-0 fs-4 px-2 py-1 text-primary" htmlFor={`review-rating-${rating}`}>
+                  <i className={`${rating <= reviewRating ? "fa-solid" : "fa-regular"} fa-star`} />
+                  <span className="visually-hidden">{rating} {rating === 1 ? "star" : "stars"}</span>
+                </label>
+              </div>
               ))}
             </div>
-            <p className="mb-0 text-break">{submittedReview.body}</p>
-            {submittedReview.discountAwarded && submittedReview.discountCode && (
-              <p className="mb-0 small text-success">Your 10% reward code: <strong>{submittedReview.discountCode}</strong>. Enter it in Stripe Checkout.</p>
-            )}
-          </article>
-        ) : order.canLeaveReview ? (
-          <form onSubmit={handleReviewSubmit} className="">
-            <div className="text-muted small">
-              {order.reviewDiscountEligible ? "Leave a review to earn 10% off your next purchase!" : ""}
-            </div>
-            <fieldset className="review-rating mt-2" disabled={isSubmittingReview}>
-              <div className="d-flex justify-content-center">
-                {reviewRatings.map((rating) => (
-                  <div key={rating}>
-                    <input className="btn-check" type="radio" name="review-rating" id={`review-rating-${rating}`} value={rating} checked={reviewRating === rating} onChange={() => setReviewRating(rating)}/>
-                    <label className="btn border-0 fs-4 px-2 py-1 text-primary" htmlFor={`review-rating-${rating}`}>
-                      <i className={`${rating <= reviewRating ? "fa-solid" : "fa-regular"} fa-star`} />
-                      <span className="visually-hidden">{rating} {rating === 1 ? "star" : "stars"}</span>
-                    </label>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-            <textarea className="form-control" style={{ resize: "none" }} value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={2} />
-            <PendingButton className="btn btn-primary w-100" type="submit" pending={isSubmittingReview}>Submit review</PendingButton>
-            {reviewError && <p className="mb-0 small text-danger" role="alert">{reviewError}</p>}
-          </form>
+          </fieldset>
+          <textarea className="form-control" style={{ resize: "none" }} value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={2} />
+          <PendingButton className="btn btn-primary w-100 mt-1" type="submit" pending={isSubmittingReview}>Submit review</PendingButton>
+          {reviewError && <p className="mb-0 small text-danger" role="alert">{reviewError}</p>}
+        </form>
         ) : null}
       </section>
       ) : null}
@@ -522,7 +567,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
       <div className="my-3">
         <details key={stage} open={stage === "Payment" || isGalleryInquiry}>
           <summary className="h3">
-            <div className="d-inline-flex">
+            <div className="d-inline-flex align-items-center">
               <span>{formatCurrency(order.payableAmountCents ?? order.quoteAmountCents)}</span>
               {paid && 
               <small className="badge border text-success ms-3 fs-6">Paid</small>
@@ -539,32 +584,54 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
         {canPay && <p className="small text-body-secondary mb-0">{order.reviewDiscountAvailable ? "Your unused 10% review reward will be applied automatically in Stripe Checkout." : ""}</p>}
       </div>}
 
+
+
+      {(order.orderKind !== "gallery_inquiry" && order.orderKind !== "gallery") &&
       <details className="card mt-3 p-3" open={!order.quoteAmountCents}>
         <summary className="fw-bold">Customer Instructions</summary>
         <div className="mt-2">
+          {order.medium && <div className="text-muted">Medium: {order.medium}</div>}
           <div className="text-muted">Size: {order.size}</div>
           {order.instructions && <p className="mb-0">{order.instructions}</p>}
           {order.paymentPending && <p><LoadingStatus>Payment is processing.</LoadingStatus></p>}
         </div>
       </details>
+      }
       
-      <details className="card mt-3"><summary className="p-3 fw-bold">Images</summary>
+
+      <details className="card mt-3">
+        <summary className="p-3 fw-bold">
+          Images
+          {imageFeedback && <span className={`ms-2 small fw-normal ${imageFeedback.isError ? "text-danger" : "text-success"}`} role={imageFeedback.isError ? "alert" : "status"}>{imageFeedback.text}</span>}
+        </summary>
         <div className="px-3 pb-3">
-          {order.files.length ? <div className="d-flex gap-2 overflow-auto" aria-label="Order images">
-            {order.files.map(file => <button key={file.id} type="button" className="p-0 flex-shrink-0 border rounded bg-white" onClick={() => openImage(file)} aria-label={`View ${file.fileName}`} style={{ width: 112, height: 88, overflow: "hidden" }}>
-              <img src={file.fileUrl} alt={file.fileName} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
-            </button>)}
-          </div> : <p className="mb-0">No images attached.</p>}
+          {!orderImages.length && <p className="mb-2">No images attached.</p>}
+          <div className="d-flex gap-2 overflow-auto" aria-label="Order images">
+            {orderImages.map(file => 
+            <button className="order-image-thumbnail p-0 flex-shrink-0 border rounded bg-white overflow-hidden" key={file.id} type="button" onClick={() => openImage(file)} aria-label={`View ${file.fileName}`}>
+              <img className="d-block w-100 h-100 object-fit-cover" src={file.fileUrl} alt={file.fileName} />
+            </button>)
+            }
+            {(order.orderKind !== "gallery_inquiry" && order.orderKind !== "gallery") &&
+            <PendingButton className="order-image-thumbnail btn p-0 flex-shrink-0 border rounded bg-body-tertiary text-body-secondary" type="button" pending={isUploadingImage} onClick={() => imageInput.current?.click()} aria-label="Add image">
+              <i className="fa-solid fa-plus fa-lg" aria-hidden="true" />
+            </PendingButton>
+            }
+          </div>
+          <input className="d-none" ref={imageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleImageUpload} />
         </div>
       </details>
       <dialog ref={imageDialog} className="image-viewer-dialog" aria-label={selectedImage?.fileName ?? "Order image"} onClick={event => { if (event.target === event.currentTarget) imageDialog.current?.close(); }}>
         <button type="button" className="image-viewer-close" aria-label="Close" title="Close" onClick={() => imageDialog.current?.close()}><i className="fa-solid fa-xmark" aria-hidden="true" /></button>
-        {selectedImage && order.files.length > 1 && <>
+        {selectedImage && orderImages.length > 1 && <>
           <button type="button" className="image-viewer-arrow image-viewer-previous" aria-label="Previous" title="Previous" onClick={() => moveImage(-1)}><i className="fa-solid fa-chevron-left" aria-hidden="true" /></button>
           <button type="button" className="image-viewer-arrow image-viewer-next" aria-label="Next" title="Next" onClick={() => moveImage(1)}><i className="fa-solid fa-chevron-right" aria-hidden="true" /></button>
         </>}
         {selectedImage && <img src={selectedImage.fileUrl} alt={selectedImage.fileName} />}
       </dialog>
+
+
+
       {viewerIsAdmin && (
         <dialog className="order-modal p-0 border rounded-3 shadow" ref={editorDialog} aria-labelledby="orderEditorLabel" onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
