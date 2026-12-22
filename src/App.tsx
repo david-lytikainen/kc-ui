@@ -173,7 +173,10 @@ export default function App() {
         {view === "home" ? (
         <div className="d-grid gap-5">
           <div className="hero p-2 p-sm-5 mt-4">
-            <object data="/assets/gpt-vines.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.06, 1.06)" : "scale(1.01, 1.02)"}` }}/>
+            {/* <object data="/assets/gpt-vines.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.06, 1.06)" : "scale(1.01, 1.02)"}` }}/> */}
+            <object data="/assets/gpt-edges.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.06, 1.06)" : "scale(1.01, 1.02)"}` }}/>
+            {/* <object data="/assets/gpt-half.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.06, 1.06)" : "scale(1.01, 1.02)"}` }}/> */}
+            {/* <object data="/assets/gpt-sides.svg" type="image/svg+xml" className="position-absolute top-0 start-0 w-100 h-100 pe-none" style={{ transform: `${isMobile ? "scale(1.06, 1.06)" : "scale(1.01, 1.02)"}` }}/> */}
           </div>
           
           <div>
