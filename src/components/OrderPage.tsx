@@ -1,5 +1,7 @@
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Order, orderApi } from "../api";
+import LoadingStatus from "./LoadingStatus";
+import PendingButton from "./PendingButton";
 
 type OrderPageProps = {
   orderNumber: string;
@@ -47,6 +49,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const [commentBody, setCommentBody] = useState("");
   const [commentSubmitError, setCommentSubmitError] = useState("");
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [pendingCommentChange, setPendingCommentChange] = useState<"save" | "delete" | null>(null);
   const [pendingEmailCommentIds, setPendingEmailCommentIds] = useState<number[]>([]);
   const [emailSentFeedbackIds, setEmailSentFeedbackIds] = useState<number[]>([]);
   const emailFeedbackTimers = useRef(new Map<number, number>());
@@ -62,6 +65,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const imageDialog = useRef<HTMLDialogElement>(null);
   const [selectedImage, setSelectedImage] = useState<{ id: number; fileName: string; fileUrl: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
   const [trackingLink, setTrackingLink] = useState("");
   const [isConfirmingDelivered, setIsConfirmingDelivered] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
@@ -230,7 +234,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const handleCommentSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextBody = commentBody.trim();
-    if (!nextBody || !order) {
+    if (!nextBody || !order || isSubmittingComment || pendingCommentChange) {
       return;
     }
     const tempCommentId = -Date.now();
@@ -274,39 +278,49 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   };
 
   const handleCommentSave = async (commentId: number) => {
-    if (commentId !== lastOwnCommentId) return;
+    if (commentId !== lastOwnCommentId || pendingCommentChange || isSubmittingComment) return;
+    setPendingCommentChange("save");
     try {
       clearFeedback();
       await orderApi.updateComment(orderNumber, commentId, editingBody, authToken);
-      setEditingCommentId(null);
-      setEditingBody("");
-      await reloadComments();
+      await reloadComments().finally(() => {
+        setEditingCommentId(null);
+        setEditingBody("");
+      });
       setMessage("Comment updated.");
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to update comment.");
+    } finally {
+      setPendingCommentChange(null);
     }
   };
 
   const handleCommentDelete = async (commentId: number) => {
-    if (commentId !== lastOwnCommentId) return;
+    if (commentId !== lastOwnCommentId || pendingCommentChange || isSubmittingComment) return;
+    setPendingCommentChange("delete");
     try {
       clearFeedback();
       await orderApi.deleteComment(orderNumber, commentId, authToken);
-      setConfirmingDeleteCommentId(null);
-      await reloadComments();
+      await reloadComments().finally(() => setConfirmingDeleteCommentId(null));
       setMessage("Comment deleted.");
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to delete comment.");
+    } finally {
+      setPendingCommentChange(null);
     }
   };
 
   const handleCreateCheckout = async () => {
+    if (isStartingCheckout) return;
+    setIsStartingCheckout(true);
     try {
       clearFeedback();
       const response = isGalleryInquiry ? await orderApi.createGalleryInquiryCheckout(orderNumber) : await orderApi.createCheckout(orderNumber);
       window.location.href = response.url;
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to start checkout.");
+    } finally {
+      setIsStartingCheckout(false);
     }
   };
 
@@ -346,6 +360,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
 
   const handleReviewSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmittingReview) return;
     const nextBody = reviewBody.trim();
     if (!nextBody) {
       setReviewError("Review text is required.");
@@ -368,7 +383,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   };
 
   if (isLoading) {
-    return <p className="text-muted">Loading order...</p>;
+    return <p className="text-muted"><LoadingStatus>Loading order...</LoadingStatus></p>;
   }
 
   if (!order) {
@@ -376,7 +391,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
       return <p className="text-danger">{error}</p>;
     }
     if (checkoutSessionId) {
-      return <p className="text-muted">Confirming payment...</p>;
+      return <p className="text-muted"><LoadingStatus>Confirming payment...</LoadingStatus></p>;
     }
     return <p className="text-danger">Order not found.</p>;
   }
@@ -467,7 +482,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
               </div>
             </fieldset>
             <textarea className="form-control" style={{ resize: "none" }} value={reviewBody} onChange={(event) => setReviewBody(event.target.value)} placeholder="Write your review" rows={2} />
-            <button className="btn btn-primary w-100" type="submit" disabled={isSubmittingReview}>{isSubmittingReview ? "Submitting..." : "Submit review"}</button>
+            <PendingButton className="btn btn-primary w-100" type="submit" pending={isSubmittingReview}>Submit review</PendingButton>
             {reviewError && <p className="mb-0 small text-danger" role="alert">{reviewError}</p>}
           </form>
         ) : null}
@@ -488,9 +503,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
         {isConfirmingDelivered ? (
         <div className="d-flex flex-wrap gap-2 align-items-center">
           <span className="small">Mark delivered?</span>
-          <button className="btn btn-primary" type="button" disabled={saving} onClick={() => void handleMarkDelivered()}>
-            {saving ? "Saving..." : "Mark as Delivered"}
-          </button>
+          <PendingButton className="btn btn-primary" type="button" pending={saving} onClick={() => void handleMarkDelivered()}>Mark as Delivered</PendingButton>
           <button className="btn btn-outline-secondary" type="button" disabled={saving} onClick={() => setIsConfirmingDelivered(false)}>Cancel</button>
         </div>
         ) : 
@@ -515,7 +528,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
               <small className="badge border text-success ms-3 fs-6">Paid</small>
               }
               {canPay && 
-              <button className="btn btn-primary ms-3" onClick={event => { event.preventDefault(); void handleCreateCheckout(); }}>Pay Now</button>
+              <PendingButton className="btn btn-primary ms-3" type="button" pending={isStartingCheckout} onClick={event => { event.preventDefault(); void handleCreateCheckout(); }}>Pay Now</PendingButton>
               }
             </div>
           </summary>
@@ -531,7 +544,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
         <div className="mt-2">
           <div className="text-muted">Size: {order.size}</div>
           {order.instructions && <p className="mb-0">{order.instructions}</p>}
-          {order.paymentPending && <p>Payment is processing.</p>}
+          {order.paymentPending && <p><LoadingStatus>Payment is processing.</LoadingStatus></p>}
         </div>
       </details>
       
@@ -591,7 +604,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
               {error && <p className="mb-0 text-danger">{error}</p>}
             </div>
             <div className="d-flex justify-content-center px-3 my-3">
-              <button className="btn btn-primary w-100" type="submit" disabled={saving || (quoting ? !validQuote : !trackingLink.trim())}>{quoting ? "Quote " + formatCurrency(total) : "Mark as Shipped"}</button>
+              <PendingButton className="btn btn-primary w-100" type="submit" pending={saving} disabled={quoting ? !validQuote : !trackingLink.trim()}>{quoting ? "Quote " + formatCurrency(total) : "Mark as Shipped"}</PendingButton>
             </div>
           </form>
         </dialog>
@@ -621,8 +634,8 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
                       <div className="d-grid gap-2">
                         <textarea className="form-control" value={editingBody} onChange={(event) => setEditingBody(event.target.value)} rows={4} />
                         <div className="d-flex flex-wrap gap-2 align-items-center">
-                          <button className="btn btn-primary" type="button" onClick={() => void handleCommentSave(comment.id)}>Save comment</button>
-                          <button className="btn btn-outline-secondary" type="button" onClick={() => { setEditingCommentId(null); setEditingBody(""); }}>Cancel</button>
+                          <PendingButton className="btn btn-primary" type="button" pending={pendingCommentChange === "save"} disabled={pendingCommentChange !== null || isSubmittingComment} onClick={() => void handleCommentSave(comment.id)}>Save comment</PendingButton>
+                          <button className="btn btn-outline-secondary" type="button" disabled={pendingCommentChange !== null} onClick={() => { setEditingCommentId(null); setEditingBody(""); }}>Cancel</button>
                         </div>
                       </div>
                     ) : <p className="mb-0 text-break">{comment.body}</p>}
@@ -631,8 +644,8 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
                     {isConfirmingDelete && (
                       <div className="d-flex flex-wrap gap-2 align-items-center">
                         <span className="small">Delete comment?</span>
-                        <button className="btn btn-danger" type="button" onClick={() => void handleCommentDelete(comment.id)}>Delete</button>
-                        <button className="btn btn-outline-secondary" type="button" onClick={() => setConfirmingDeleteCommentId(null)}>Cancel</button>
+                        <PendingButton className="btn btn-danger" type="button" pending={pendingCommentChange === "delete"} disabled={pendingCommentChange !== null || isSubmittingComment} onClick={() => void handleCommentDelete(comment.id)}>Delete</PendingButton>
+                        <button className="btn btn-outline-secondary" type="button" disabled={pendingCommentChange !== null} onClick={() => setConfirmingDeleteCommentId(null)}>Cancel</button>
                       </div>
                     )}
                     {canChangeComment && !isEditing && !isConfirmingDelete && (
@@ -656,9 +669,9 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
           <form onSubmit={handleCommentSubmit} className="d-grid">
             <div className="position-relative">
               <textarea className="form-control" style={{ resize: "none", paddingRight: "35px" }} value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="Add a comment" rows={2} />
-              <button className="btn position-absolute top-50 end-0 translate-middle-y d-flex align-items-center p-0 lh-1 text-primary" type="submit" aria-label="Send comment" disabled={isSubmittingComment}>
+              <PendingButton className="btn position-absolute top-50 end-0 translate-middle-y d-flex align-items-center p-0 lh-1 text-primary" type="submit" aria-label="Send comment" pending={isSubmittingComment} disabled={pendingCommentChange !== null}>
                 <i className="fa-solid fa-circle-arrow-up fa-2x" aria-hidden="true" />
-              </button>
+              </PendingButton>
             </div>
             {commentSubmitError && <p className="mt-1 mb-0 text-danger small" role="alert">{commentSubmitError}</p>}
           </form>

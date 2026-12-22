@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 
 import { authApi, User } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
+import PendingButton from "./PendingButton";
 
 
 type AuthPanelProps = {
@@ -17,6 +18,7 @@ export default function AuthPanel({ onAuthed }: AuthPanelProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     try {
       setIsSubmitting(true);
       setError("");
@@ -40,7 +42,7 @@ export default function AuthPanel({ onAuthed }: AuthPanelProps) {
         <input className="form-control" value={email} onChange={(event) => setEmail(normalizeEmailInput(event.target.value))} placeholder="Admin email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
         <input className="form-control" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" type="password" />
         {error ? <p className="text-danger mb-0">{error}</p> : null}
-        <button className="btn btn-primary" type="submit" disabled={isSubmitting}>{isSubmitting ? "Signing in..." : "Sign in"}</button>
+        <PendingButton className="btn btn-primary" type="submit" pending={isSubmitting}>Sign in</PendingButton>
       </form>
     </section>
   );

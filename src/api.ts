@@ -203,6 +203,19 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
   return (await response.json()) as T;
 }
 
+function startGalleryCheckout(path: string) {
+  let resumeToken: string | undefined;
+  try {
+    const key = `kc-checkout:${path}`;
+    const token = sessionStorage.getItem(key) ?? crypto.randomUUID();
+    sessionStorage.setItem(key, token);
+    resumeToken = token;
+  } catch {
+    // Checkout is still available when the browser blocks session storage.
+  }
+  return request<{ url: string }>(path, { method: "POST", body: JSON.stringify({ resumeToken }) });
+}
+
 export const authApi = {
   login: (email: string, password: string) => request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   validateToken: (token: string) => request<User>("/auth/validate-token", { method: "GET" }, token),
@@ -233,7 +246,7 @@ export const galleryApi = {
     return request<GalleryItem>(`/admin/gallery/${itemId}`, { method: "PATCH", body: formData }, token);
   },
   reorder: (token: string, orderedIds: number[]) => request<{ status: string }>("/admin/gallery/reorder", { method: "POST", body: JSON.stringify({ orderedIds }) }, token),
-  createCheckout: (itemId: number) => request<{ url: string }>(`/gallery/${itemId}/checkout`, { method: "POST" }),
+  createCheckout: (itemId: number) => startGalleryCheckout(`/gallery/${itemId}/checkout`),
   createInquiry: (itemId: number, customerEmail: string, body: string) => request<Order>(`/gallery/${itemId}/inquiries`, { method: "POST", body: JSON.stringify({ customerEmail, body }) }),
 };
 
@@ -265,7 +278,7 @@ export const orderApi = {
   updateComment: (orderNumber: string, commentId: number, body: string, token?: string) => request<OrderComment>(`/orders/${orderNumber}/comments/${commentId}`, { method: "PATCH", body: JSON.stringify({ body }) }, token),
   deleteComment: (orderNumber: string, commentId: number, token?: string) => request<{ status: string }>(`/orders/${orderNumber}/comments/${commentId}`, { method: "DELETE" }, token),
   createCheckout: (orderNumber: string) => request<{ url: string }>(`/orders/${orderNumber}/checkout`, { method: "POST" }),
-  createGalleryInquiryCheckout: (orderNumber: string) => request<{ url: string }>(`/gallery-inquiries/${orderNumber}/checkout`, { method: "POST" }),
+  createGalleryInquiryCheckout: (orderNumber: string) => startGalleryCheckout(`/gallery-inquiries/${orderNumber}/checkout`),
   confirmCheckout: (orderNumber: string, checkoutSessionId: string) => request<Order>(`/orders/${orderNumber}/confirm-payment`, { method: "POST", body: JSON.stringify({ checkoutSessionId }) }),
   submitReview: (orderNumber: string, rating: number, body: string) => request<Order>(`/orders/${orderNumber}/review`, { method: "POST", body: JSON.stringify({ rating, body }) }),
   listAdmin: (token: string, page: number, pageSize: number) => request<PaginatedOrders>(`/admin/orders?page=${page}&page_size=${pageSize}`, { method: "GET" }, token),

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { galleryApi, GalleryItem } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
+import LoadingStatus from "./LoadingStatus";
+import PendingButton from "./PendingButton";
 
 
 type GalleryItemPageProps = {
@@ -26,7 +28,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
   const activeImage = item?.images[activeImageIndex] ?? null;
 
   const handleBuy = async () => {
-    if (!item) {
+    if (!item || isStartingCheckout) {
       return;
     }
     try {
@@ -42,7 +44,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
   };
 
   const handleInquiry = async () => {
-    if (!item) {
+    if (!item || isSendingInquiry) {
       return;
     }
     try {
@@ -80,6 +82,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
         setZoomOrigin("50% 50%");
       } catch (nextError) {
         if (isActive) {
+          setItem(null);
           setError(nextError instanceof Error ? nextError.message : "Unable to load gallery item.");
         }
       } finally {
@@ -104,14 +107,14 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
 
 
       {isLoading ? 
-      <p className="text-muted">Loading gallery item...</p> 
+      <p className="text-muted"><LoadingStatus>Loading gallery item...</LoadingStatus></p>
       : null}
       {error ? 
       <p className="text-danger">{error}</p> 
       : null}
 
 
-      {!isLoading && !error && item ? (
+      {!isLoading && item ? (
       <div className="row g-4">
         <div className="col-12 col-lg-7 d-grid gap-3">
           <div className="card p-2 d-inline-block mw-100 overflow-hidden">
@@ -155,7 +158,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
             {item.priceCents !== null ? 
             <div className="d-flex align-items-center">
               <div className="h3">{formatCurrency(item.priceCents)}</div> 
-              <button className="btn btn-primary btn-sm ms-3" type="button" onClick={() => void handleBuy()} disabled={isStartingCheckout}>{isStartingCheckout ? "Starting..." : "Buy Now"}</button>
+              <PendingButton className="btn btn-primary btn-sm ms-3" type="button" pending={isStartingCheckout} onClick={() => void handleBuy()}>Buy Now</PendingButton>
             </div>
             : null}
           </div>
@@ -166,7 +169,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
               <summary className="fw-bold">Ask a question</summary>
               <input className="form-control mt-2" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
               <textarea className="form-control mt-1" style={{ resize: "none" }} value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Ask a question" rows={2} />                  
-              <button className="btn btn-primary w-100 mt-1" type="button" onClick={() => void handleInquiry()} disabled={isSendingInquiry}>{isSendingInquiry ? "Sending..." : "Send question"}</button>
+              <PendingButton className="btn btn-primary w-100 mt-1" type="button" pending={isSendingInquiry} onClick={() => void handleInquiry()}>Send question</PendingButton>
             </details>
           ) : null}
         </div>

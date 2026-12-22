@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 import { galleryApi, GalleryItem } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
+import LoadingStatus from "./LoadingStatus";
+import PendingButton from "./PendingButton";
 
 
 type GalleryPreviewProps = {
@@ -31,7 +33,10 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
   const [inquiryItemId, setInquiryItemId] = useState<number | null>(null);
   const [inquiryEmail, setInquiryEmail] = useState("");
   const [inquiryBody, setInquiryBody] = useState("");
+  const [inquiryError, setInquiryError] = useState("");
   const [isSendingInquiry, setIsSendingInquiry] = useState(false);
+  const inquiryDialog = useRef<HTMLDialogElement>(null);
+  const [checkoutItemId, setCheckoutItemId] = useState<number | null>(null);
 
   const formatCurrency = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
   const slideCount = Math.max(1, Math.ceil(items.length / itemsPerSlide));
@@ -39,31 +44,50 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
     ? items
     : items.slice(currentSlide * itemsPerSlide, (currentSlide + 1) * itemsPerSlide);
   const handleBuy = async (itemId: number) => {
+    if (checkoutItemId !== null) return;
+    setCheckoutItemId(itemId);
     try {
       setError("");
       const response = await galleryApi.createCheckout(itemId);
       window.location.href = response.url;
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Unable to start checkout.");
+    } finally {
+      setCheckoutItemId(null);
     }
   };
 
-  const handleInquiry = async (itemId: number) => {
+  const openInquiry = (itemId: number) => {
+    setInquiryItemId(itemId);
+    inquiryDialog.current?.showModal();
+  };
+
+  const closeInquiry = () => inquiryDialog.current?.close();
+
+  const resetInquiry = () => {
+    setInquiryItemId(null);
+    setInquiryEmail("");
+    setInquiryBody("");
+    setInquiryError("");
+  };
+
+  const handleInquiry = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (inquiryItemId === null || isSendingInquiry) return;
+    const customerEmail = normalizeEmailInput(inquiryEmail);
+    if (!customerEmail || !inquiryBody.trim()) {
+      setInquiryError("Email and question message are required.");
+      return;
+    }
+
     try {
       setIsSendingInquiry(true);
-      setError("");
-      const customerEmail = normalizeEmailInput(inquiryEmail);
-      if (!customerEmail || !inquiryBody.trim()) {
-        setError("Email and question message are required.");
-        return;
-      }
-      const order = await galleryApi.createInquiry(itemId, customerEmail, inquiryBody);
-      setInquiryEmail("");
-      setInquiryBody("");
-      setInquiryItemId(null);
+      setInquiryError("");
+      const order = await galleryApi.createInquiry(inquiryItemId, customerEmail, inquiryBody);
+      closeInquiry();
       onOpenOrder(order.orderNumber);
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Unable to send question.");
+      setInquiryError(nextError instanceof Error ? nextError.message : "Unable to send question.");
     } finally {
       setIsSendingInquiry(false);
     }
@@ -84,6 +108,7 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
         }
       } catch (nextError) {
         if (isActive) {
+          setItems([]);
           setError(nextError instanceof Error ? nextError.message : "Unable to load gallery.");
         }
       } finally {
@@ -131,14 +156,14 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
 
 
       {isLoading ? 
-      <p className="text-muted">Loading gallery...</p> 
+      <p className="text-muted"><LoadingStatus>Loading gallery...</LoadingStatus></p>
       : null}
       {error ? 
       <p className="text-danger">{error}</p> 
       : null}
 
 
-      {!isLoading && !error && items.length > 0 ? (
+      {!isLoading && items.length > 0 ? (
       <div className="col-12">
         <div className="row g-3">
         {visibleItems.map((item) => (
@@ -161,27 +186,15 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
                   <div className="text-muted mb-0">{item.description}</div>
                   {item.priceCents !== null ? (
                   <div className="d-flex justify-content-between gap-2 align-items-center">
-                    <div className="d-flex gap-2 align-items-center">
-                      <button className="btn btn-outline-primary btn-sm me-1 px-2" type="button" onClick={() => setInquiryItemId((current) => current === item.id ? null : item.id)}><i className="fa-solid fa-message"></i></button>
-                      <button className="btn btn-primary btn-sm px-3" type="button" onClick={() => void handleBuy(item.id)}>Buy Now</button>
+                    <div className="d-flex gap-1 align-items-center">
+                      <button className="btn btn-outline-primary btn-sm me-1 px-2" type="button" disabled={isSendingInquiry} onClick={() => openInquiry(item.id)}><i className="fa-solid fa-message" aria-hidden="true" /></button>
+                      <PendingButton className="btn btn-primary btn-sm px-3" type="button" pending={checkoutItemId === item.id} disabled={checkoutItemId !== null} onClick={() => void handleBuy(item.id)}>Buy Now</PendingButton>
                     </div>
                   </div>
                   ) : 
                   <button className="btn btn-sm invisible" >Buy</button>
                   }
                 </div>
-
-
-                {inquiryItemId === item.id ? (
-                  <div className="d-grid gap-2">
-                    <input className="form-control" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
-                    <textarea className="form-control" value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Ask a question" rows={3} />
-                    <div className="d-flex gap-2 flex-wrap">
-                      <button className="btn btn-primary btn-sm" type="button" onClick={() => void handleInquiry(item.id)} disabled={isSendingInquiry}>{isSendingInquiry ? "Sending..." : "Send question"}</button>
-                      <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => { setInquiryItemId(null); setInquiryEmail(""); setInquiryBody(""); }}>Cancel</button>
-                    </div>
-                  </div>
-                ) : null}
               </div>
             </div>
           </article>
@@ -201,6 +214,21 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
           </button>
         </div>
       ) : null}
+
+      <dialog className="gallery-dialog border rounded-3 shadow p-3" ref={inquiryDialog} onClose={resetInquiry} onCancel={(event) => { if (isSendingInquiry) event.preventDefault(); }}>
+        <form className="d-grid gap-2" onSubmit={handleInquiry}>
+          <div className="d-flex align-items-start">
+            <div className="h5">Ask a question</div>
+            <button className="btn-close ms-auto" type="button" disabled={isSendingInquiry} onClick={closeInquiry} />
+          </div>
+          <input className="form-control" aria-label="Your email" required value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
+          <textarea className="form-control" required value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Question" rows={3} />
+          {inquiryError ? <p className="text-danger small mb-0" role="alert">{inquiryError}</p> : null}
+          <div className="d-flex gap-2 flex-wrap">
+            <PendingButton className="btn btn-primary w-100" type="submit" pending={isSendingInquiry}>Send question</PendingButton>
+          </div>
+        </form>
+      </dialog>
 
     </section>
   );

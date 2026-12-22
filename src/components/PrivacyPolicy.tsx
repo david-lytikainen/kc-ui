@@ -40,7 +40,7 @@ export default function PrivacyPolicy({ contactEmail, onHomeClick }: PrivacyPoli
 
         <section className="mb-4">
           <h2 className="fs-5 fw-semibold">Browser storage and other sites</h2>
-          <p className="mb-0">The shop uses browser storage to keep administrators signed in. The storefront behaves the same when a browser sends a Do Not Track signal. If you visit a linked service such as Stripe or Instagram, that service handles your information under its own privacy policy. See <a href="https://stripe.com/privacy" target="_blank" rel="noreferrer">Stripe&apos;s Privacy Policy</a> for details about checkout.</p>
+          <p className="mb-0">The shop uses browser storage to keep administrators signed in and let shoppers resume checkout in the same tab. The storefront behaves the same when a browser sends a Do Not Track signal. If you visit a linked service such as Stripe or Instagram, that service handles your information under its own privacy policy. See <a href="https://stripe.com/privacy" target="_blank" rel="noreferrer">Stripe&apos;s Privacy Policy</a> for details about checkout.</p>
         </section>
 
         <section className="mb-4">

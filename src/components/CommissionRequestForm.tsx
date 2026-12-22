@@ -2,6 +2,7 @@ import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 
 import { categoryApi, Category, CommissionDraft, orderApi } from "../api";
 import { formatPhoneInput, normalizeEmailInput } from "../inputFormatting";
+import PendingButton from "./PendingButton";
 
 
 type CommissionRequestFormProps = {
@@ -49,6 +50,7 @@ export default function CommissionRequestForm({ onOrderCreated }: CommissionRequ
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     try {
       setIsSubmitting(true);
       setError("");
@@ -89,7 +91,7 @@ export default function CommissionRequestForm({ onOrderCreated }: CommissionRequ
           <div className="col-12 mt-3"><label className="form-label text-muted">Reference images, up to 5</label><input className="form-control" type="file" accept="image/*" multiple onChange={handleFileChange} />
           {draft.files.length ? <p className="text-muted mb-0">{draft.files.length} file(s) ready to upload.</p> : null}</div>
           {error ? <p className="text-danger mb-0">{error}</p> : null}
-          <div className="col-12"><button className="btn btn-primary w-100 mt-3" type="submit" disabled={isSubmitting || isMissingRequiredField || isMissingCustomCategoryName}>{isSubmitting ? "Submitting..." : "Submit"}</button></div>
+          <div className="col-12"><PendingButton className="btn btn-primary w-100 mt-3" type="submit" pending={isSubmitting} disabled={isMissingRequiredField || isMissingCustomCategoryName}>Submit</PendingButton></div>
         </div>
       </form>
     </section>

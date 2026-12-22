@@ -1,5 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { AdminReview, Category, categoryApi, GalleryDraft, galleryApi, GalleryItem, orderApi, OrderSummary, reviewApi, User } from "../api";
+import LoadingStatus from "./LoadingStatus";
+import PendingButton from "./PendingButton";
 
 type ProfilePageProps = {
   token: string;
@@ -81,11 +83,15 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   const [editingImageIds, setEditingImageIds] = useState<number[]>([]);
   const [selectedImages, setSelectedImages] = useState<SelectedGalleryImage[]>([]);
   const [isSavingGallery, setIsSavingGallery] = useState(false);
+  const [updatingGalleryItemId, setUpdatingGalleryItemId] = useState<number | null>(null);
+  const [isSavingGalleryOrder, setIsSavingGalleryOrder] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryName, setCategoryName] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
   const [categoryError, setCategoryError] = useState("");
   const [categoryMessage, setCategoryMessage] = useState("");
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+  const [updatingCategoryId, setUpdatingCategoryId] = useState<number | null>(null);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [ordersPage, setOrdersPage] = useState(1);
   const [ordersTotal, setOrdersTotal] = useState(0);
@@ -96,6 +102,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   const [reviewsTotal, setReviewsTotal] = useState(0);
   const [isLoadingReviews, setIsLoadingReviews] = useState(user.role === "admin");
   const [reviewsError, setReviewsError] = useState("");
+  const isUpdatingGallery = isSavingGallery || updatingGalleryItemId !== null || isSavingGalleryOrder;
+  const isUpdatingCategory = isSavingCategory || updatingCategoryId !== null;
 
   useEffect(() => {
     if (!galleryError && !galleryMessage && !galleryListError && !galleryListMessage && !categoryError && !categoryMessage && !ordersError && !reviewsError) {
@@ -237,6 +245,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
 
   const handleGallerySubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isUpdatingGallery) return;
     try {
       setIsSavingGallery(true);
       setGalleryError("");
@@ -261,6 +270,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   };
 
   const toggleArchiveGallery = async (item: GalleryItem) => {
+    if (isUpdatingGallery) return;
+    setUpdatingGalleryItemId(item.id);
     try {
       setGalleryListError("");
       setGalleryListMessage("");
@@ -272,10 +283,13 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
       setGalleryListMessage(item.isPublished ? "Gallery item archived." : "Gallery item restored.");
     } catch (nextError) {
       setGalleryListError(nextError instanceof Error ? nextError.message : "Unable to update gallery item.");
+    } finally {
+      setUpdatingGalleryItemId(null);
     }
   };
 
   const saveOrder = async (orderedItems: GalleryItem[]) => {
+    setIsSavingGalleryOrder(true);
     try {
       setGalleryListError("");
       setGalleryListMessage("");
@@ -283,13 +297,15 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
       await refreshAdminItems(orderedItems.map((item, index) => ({ ...item, displayOrder: (index + 1) * 10 })));
       setGalleryListMessage("Gallery order saved.");
     } catch (nextError) {
+      setItems(items);
       setGalleryListError(nextError instanceof Error ? nextError.message : "Unable to save order.");
     } finally {
+      setIsSavingGalleryOrder(false);
     }
   };
 
   const handleDrop = async (targetId: number) => {
-    if (draggingId === null || draggingId === targetId) {
+    if (isUpdatingGallery || draggingId === null || draggingId === targetId) {
       return;
     }
 
@@ -309,6 +325,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
 
   const handleCategorySubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isUpdatingCategory) return;
+    setIsSavingCategory(true);
     try {
       setCategoryError("");
       setCategoryMessage("");
@@ -321,16 +339,21 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
       } else {
         await categoryApi.create(token, categoryName);
       }
-      setCategoryName("");
-      setEditingCategoryId(null);
-      await reloadCategories();
+      await reloadCategories().finally(() => {
+        setCategoryName("");
+        setEditingCategoryId(null);
+      });
       setCategoryMessage(editingCategoryId !== null ? "Service updated." : "Service created.");
     } catch (nextError) {
       setCategoryError(nextError instanceof Error ? nextError.message : "Unable to save service.");
+    } finally {
+      setIsSavingCategory(false);
     }
   };
 
   const toggleArchiveCategory = async (category: Category) => {
+    if (isUpdatingCategory) return;
+    setUpdatingCategoryId(category.id);
     try {
       setCategoryError("");
       setCategoryMessage("");
@@ -339,6 +362,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
       setCategoryMessage(category.isArchived ? "Service restored." : "Service archived.");
     } catch (nextError) {
       setCategoryError(nextError instanceof Error ? nextError.message : "Unable to update service.");
+    } finally {
+      setUpdatingCategoryId(null);
     }
   };
 
@@ -361,8 +386,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   };
 
   const hasGalleryImage = selectedImages.length > 0 || orderedEditingImages.length > 0;
-  const canSaveGallery = Boolean(draft.title.trim() && draft.description.trim() && hasGalleryImage) && !isSavingGallery;
-  const canSaveCategory = Boolean(categoryName.trim());
+  const canSaveGallery = Boolean(draft.title.trim() && draft.description.trim() && hasGalleryImage) && !isUpdatingGallery;
+  const canSaveCategory = Boolean(categoryName.trim()) && !isUpdatingCategory;
 
   return (
     <section className="d-grid gap-3">
@@ -380,7 +405,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                 {ordersError ? <span className="ms-2 text-danger small fw-normal">{ordersError}</span> : null}
               </summary>
               <div className="p-3 border-top d-grid gap-3">
-                {isLoadingOrders ? <p className="text-muted">Loading orders...</p> : null}
+                {isLoadingOrders ? <p className="text-muted"><LoadingStatus>Loading orders...</LoadingStatus></p> : null}
                 {!isLoadingOrders ? (
                   <div className="row row-cols-1 row-cols-lg-2 g-3">
                     {orders.map((order) => (
@@ -406,9 +431,9 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                   </div>
                 ) : null}
                 <div className="d-flex flex-wrap gap-2 align-items-center justify-content-center">
-                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage === 1} onClick={() => setOrdersPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={isLoadingOrders || ordersPage === 1} onClick={() => setOrdersPage((current) => current - 1)}><i className="fa-solid fa-chevron-left"></i></button>
                   <p className="text-muted mb-0">Page {ordersPage} of {totalPages}</p>
-                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={ordersPage >= totalPages} onClick={() => setOrdersPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
+                  <button className="btn btn-outline-secondary btn-sm" type="button" disabled={isLoadingOrders || ordersPage >= totalPages} onClick={() => setOrdersPage((current) => current + 1)}><i className="fa-solid fa-chevron-right"></i></button>
                 </div>
               </div>
             </details>
@@ -461,8 +486,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                     </div>
                   ) : null}
                   <div className="d-flex justify-content-center">
-                    <button className="btn btn-primary w-100" type="submit" disabled={!canSaveGallery}>{isSavingGallery ? "Saving..." : isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</button>
-                    {isEditing ? <button className="btn btn-danger" type="button" onClick={resetDraft}><i className="fa-solid fa-xmark"></i></button> : null}
+                    <PendingButton className={`btn btn-primary ${isEditing ? "w-50" : "w-100"}`} type="submit" pending={isSavingGallery} disabled={!canSaveGallery} aria-label={isEditing ? "Save gallery item" : undefined}>{isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</PendingButton>
+                    {isEditing ? <button className="btn btn-danger w-50" type="button" disabled={isSavingGallery} onClick={resetDraft}><i className="fa-solid fa-xmark"></i></button> : null}
                   </div>
                 </form>
               </div>
@@ -473,26 +498,25 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
             <details className="card overflow-hidden mt-3">
               <summary className="p-3 fw-bold">
                 Existing Gallery
+                {isSavingGalleryOrder ? <span className="ms-2 text-muted small fw-normal"><LoadingStatus>Saving order...</LoadingStatus></span> : null}
                 {galleryListError ? <span className="ms-2 text-danger small fw-normal">{galleryListError}</span> : null}
                 {galleryListMessage ? <span className="ms-2 text-success small fw-normal">{galleryListMessage}</span> : null}
               </summary>
               <div className="p-3 border-top d-grid gap-3">
-                {isLoadingItems ? <p className="text-muted">Loading admin gallery...</p> : null}
+                {isLoadingItems ? <p className="text-muted"><LoadingStatus>Loading admin gallery...</LoadingStatus></p> : null}
                 {!isLoadingItems ? (
                   <div className="d-grid gap-3">
                     <div className="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">
                       {orderedItems.map((item) => (
-                        <article key={item.id} className="col"><div className="card position-relative h-100 p-3 d-grid gap-3" draggable style={{ cursor: "grab" }} onDragStart={() => setDraggingId(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(item.id)}>
+                        <article key={item.id} className="col"><div className="card position-relative h-100 p-3 d-grid gap-3" draggable={!isUpdatingGallery} style={{ cursor: "grab" }} onDragStart={() => setDraggingId(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(item.id)}>
                           <span className="position-absolute top-0 end-0 p-2 text-success fw-bold"><i className="fa-solid fa-grip"></i></span>
                           <div className="d-grid gap-2 pe-4">
                             <p className="mb-0 fw-bold">{item.title}</p>
                             {item.isSold ? <p className="mb-0 text-danger small fw-bold text-uppercase">Sold</p> : null}
                           </div>
                           <div className="d-flex flex-wrap gap-2 align-self-end align-items-center">
-                            <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => { revokeObjectUrls(selectedImages); setEditingId(item.id); setEditingImageIds(item.images.map((image) => image.id)); setDraft({ title: item.title, description: item.description, price: item.priceCents !== null ? (item.priceCents / 100).toFixed(2) : "" }); setSelectedImages([]); }}><i className="fa-solid fa-pencil"></i></button>
-                            <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => void toggleArchiveGallery(item)}>
-                              <span>{item.isPublished ? "Archive" : "Restore"}</span>
-                            </button>
+                            <button className="btn btn-outline-primary btn-sm" type="button" disabled={isUpdatingGallery} onClick={() => { revokeObjectUrls(selectedImages); setEditingId(item.id); setEditingImageIds(item.images.map((image) => image.id)); setDraft({ title: item.title, description: item.description, price: item.priceCents !== null ? (item.priceCents / 100).toFixed(2) : "" }); setSelectedImages([]); }}><i className="fa-solid fa-pencil"></i></button>
+                            <PendingButton className="btn btn-outline-danger btn-sm" type="button" pending={updatingGalleryItemId === item.id} disabled={isUpdatingGallery} onClick={() => void toggleArchiveGallery(item)}>{item.isPublished ? "Archive" : "Restore"}</PendingButton>
                           </div>
                         </div></article>
                       ))}
@@ -512,8 +536,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                 <form onSubmit={handleCategorySubmit} className="d-grid gap-3">
                   <div className="input-group">
                     <input className="form-control" required value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Enter new service name" />
-                    <button className="btn btn-primary" type="submit" disabled={!canSaveCategory}>{editingCategoryId !== null ? <i className="fa-solid fa-check"></i> : "Create"}</button>
-                    {editingCategoryId !== null ? <button className="btn btn-danger" type="button" onClick={() => { setEditingCategoryId(null); setCategoryName(""); }}><i className="fa-solid fa-xmark"></i></button> : null}
+                    <PendingButton className="btn btn-primary" type="submit" pending={isSavingCategory} disabled={!canSaveCategory} aria-label={editingCategoryId !== null ? "Save service" : undefined}>{editingCategoryId !== null ? <i className="fa-solid fa-check"></i> : "Create"}</PendingButton>
+                    {editingCategoryId !== null ? <button className="btn btn-danger" type="button" disabled={isSavingCategory} onClick={() => { setEditingCategoryId(null); setCategoryName(""); }}><i className="fa-solid fa-xmark"></i></button> : null}
                   </div>
                 </form>
                 <div className="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">
@@ -521,8 +545,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                     <div key={category.id} className="col"><div className="card p-3 d-grid gap-2">
                       <p className="fw-bold mb-0">{category.name}</p>
                       <div className="d-flex flex-wrap gap-2">
-                        <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => { setEditingCategoryId(category.id); setCategoryName(category.name); }}><i className="fa-solid fa-pencil"></i></button>
-                        <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => void toggleArchiveCategory(category)}>{category.isArchived ? "Restore" : "Archive"}</button>
+                        <button className="btn btn-outline-primary btn-sm" type="button" disabled={isUpdatingCategory} onClick={() => { setEditingCategoryId(category.id); setCategoryName(category.name); }}><i className="fa-solid fa-pencil"></i></button>
+                        <PendingButton className="btn btn-outline-danger btn-sm" type="button" pending={updatingCategoryId === category.id} disabled={isUpdatingCategory} onClick={() => void toggleArchiveCategory(category)}>{category.isArchived ? "Restore" : "Archive"}</PendingButton>
                       </div>
                     </div></div>
                   ))}
@@ -539,7 +563,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                 </div>
               </summary>
               <div className="p-3 border-top d-grid gap-3">
-                {isLoadingReviews ? <p className="text-muted mb-0">Loading reviews...</p> : null}
+                {isLoadingReviews ? <p className="text-muted mb-0"><LoadingStatus>Loading reviews...</LoadingStatus></p> : null}
                 {!isLoadingReviews && !reviews.length ? <p className="text-muted mb-0">No reviews yet.</p> : null}
                 {!isLoadingReviews ? reviews.map((review) => (
                   <article key={review.id} className="card p-3 gap-2">
