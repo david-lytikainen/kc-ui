@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 
-import { galleryApi, GalleryItem } from "../api";
+import { galleryApi, GallerySummary } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
 import LoadingStatus from "./LoadingStatus";
 import PendingButton from "./PendingButton";
+import RefreshableImage from "./RefreshableImage";
 
 
 type GalleryPreviewProps = {
@@ -25,7 +26,7 @@ function getItemsPerSlide() {
 
 
 export default function GalleryPreview({ mode = "preview", refreshToken = 0, onOpenFullGallery, onOpenItem, onOpenOrder, onBackToHome }: GalleryPreviewProps) {
-  const [items, setItems] = useState<GalleryItem[]>([]);
+  const [items, setItems] = useState<GallerySummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [itemsPerSlide, setItemsPerSlide] = useState(getItemsPerSlide);
@@ -105,7 +106,7 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
 
         const nextItems = await galleryApi.listPublic();
         if (isActive) {
-          setItems(nextItems.filter((item) => item.isPublished));
+          setItems(nextItems);
           setCurrentSlide(0);
         }
       } catch (nextError) {
@@ -184,7 +185,7 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
           <article className={mode === "full" ? "col-12 col-md-6 col-lg-4" : itemsPerSlide === 1 ? "col-12" : "col-12 col-md-4"} key={item.id}>
             <div className="card h-100 overflow-hidden">
               <button className="p-0 border-0 bg-transparent" type="button" onClick={() => onOpenItem?.(item.id)}>
-                <img className="gallery-cover" src={item.imageUrl} alt={item.title} />
+                <RefreshableImage className="gallery-cover" src={item.imageUrl} alt={item.title} loading="lazy" renew={async () => (await galleryApi.getCover(item.id)).imageUrl} />
               </button>
               
 

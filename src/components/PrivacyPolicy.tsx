@@ -35,7 +35,7 @@ export default function PrivacyPolicy({ contactEmail, onHomeClick }: PrivacyPoli
           <h2 className="fs-5 fw-semibold">Who can see your information</h2>
           <p>Our hosting, storage, and email providers help run the shop. Amazon S3 stores uploaded images, Stripe processes payments, and shipping carriers receive the details needed for delivery. We may disclose information when required by law. Service providers may process information outside your country.</p>
           <p>Shop management tools require administrator sign-in. The site uses expiring download links to serve reference images.</p>
-          <p className="mb-0">Anyone with your order link or order number can open the order page, which can show your contact details, instructions, reference images, comments, review, and delivery details. Keep your link private and upload only images you have permission to share. Reference uploads are attached to your order. Published gallery listings are visible to anyone.</p>
+          <p className="mb-0">Keep your link private and upload only images you have permission to share. Reference uploads are attached to your order. Published gallery listings are visible to anyone.</p>
         </section>
 
         <section className="mb-4">

@@ -1,7 +1,8 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import { AdminReview, Category, categoryApi, GalleryDraft, galleryApi, GalleryItem, orderApi, OrderSummary, reviewApi, User } from "../api";
+import { AdminReview, Category, categoryApi, GalleryDraft, galleryApi, GalleryItem, GallerySummary, orderApi, OrderSummary, reviewApi, User } from "../api";
 import LoadingStatus from "./LoadingStatus";
 import PendingButton from "./PendingButton";
+import RefreshableImage from "./RefreshableImage";
 
 type ProfilePageProps = {
   token: string;
@@ -72,14 +73,15 @@ function revokeObjectUrls(images: SelectedGalleryImage[]) {
 }
 
 export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder, onLogout }: ProfilePageProps) {
-  const [items, setItems] = useState<GalleryItem[]>([]);
+  const [items, setItems] = useState<GallerySummary[]>([]);
   const [galleryError, setGalleryError] = useState("");
   const [galleryMessage, setGalleryMessage] = useState("");
   const [galleryListError, setGalleryListError] = useState("");
   const [galleryListMessage, setGalleryListMessage] = useState("");
   const [isLoadingItems, setIsLoadingItems] = useState(user.role === "admin");
   const [draft, setDraft] = useState<GalleryDraft>(emptyDraft);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingItem, setEditingItem] = useState<GalleryItem | null>(null);
+  const [loadingItemId, setLoadingItemId] = useState<number | null>(null);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [editingImageIds, setEditingImageIds] = useState<number[]>([]);
   const [selectedImages, setSelectedImages] = useState<SelectedGalleryImage[]>([]);
@@ -103,7 +105,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   const [reviewsTotal, setReviewsTotal] = useState(0);
   const [isLoadingReviews, setIsLoadingReviews] = useState(user.role === "admin");
   const [reviewsError, setReviewsError] = useState("");
-  const isUpdatingGallery = isSavingGallery || updatingGalleryItemId !== null || isSavingGalleryOrder;
+  const isUpdatingGallery = isSavingGallery || loadingItemId !== null || updatingGalleryItemId !== null || isSavingGalleryOrder;
   const isUpdatingCategory = isSavingCategory || updatingCategoryId !== null;
 
   useEffect(() => {
@@ -139,7 +141,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
         setGalleryError("");
         setCategoryError("");
         const [nextItems, nextCategories] = await Promise.all([galleryApi.listAdmin(token), categoryApi.listAdmin(token)]);
-        setItems(nextItems.sort((left, right) => Number(right.isPublished) - Number(left.isPublished)));
+        setItems(nextItems);
         setCategories(nextCategories.sort((left, right) => Number(left.isArchived) - Number(right.isArchived)));
       } catch (nextError) {
         const message = nextError instanceof Error ? nextError.message : "Unable to load admin tools.";
@@ -197,10 +199,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
     void loadReviews();
   }, [reviewsPage, token, user.role]);
 
-  const isEditing = editingId !== null;
-  const orderedItems = [...items].sort((left, right) => Number(right.isPublished) - Number(left.isPublished));
+  const isEditing = editingItem !== null;
   const orderedCategories = [...categories].sort((left, right) => Number(left.isArchived) - Number(right.isArchived));
-  const editingItem = editingId !== null ? items.find((item) => item.id === editingId) ?? null : null;
   const orderedEditingImages = editingItem
     ? editingImageIds.map((imageId) => editingItem.images.find((image) => image.id === imageId)).filter((image): image is NonNullable<typeof image> => Boolean(image))
     : [];
@@ -208,7 +208,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   const resetDraft = () => {
     revokeObjectUrls(selectedImages);
     setDraft(emptyDraft);
-    setEditingId(null);
+    setEditingItem(null);
     setEditingImageIds([]);
     setSelectedImages([]);
   };
@@ -238,9 +238,25 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
     event.target.value = "";
   };
 
-  const refreshAdminItems = async (nextItems?: GalleryItem[]) => {
-    const refreshedItems = nextItems ?? await galleryApi.listAdmin(token);
-    setItems(refreshedItems.sort((left, right) => Number(right.isPublished) - Number(left.isPublished)));
+  const editGalleryItem = async (id: number) => {
+    if (isUpdatingGallery) return;
+    setLoadingItemId(id);
+    setGalleryListError("");
+    try {
+      const item = await galleryApi.getItem(id, token);
+      resetDraft();
+      setEditingItem(item);
+      setEditingImageIds(item.images.map(image => image.id));
+      setDraft({ title: item.title, description: item.description, price: item.priceCents !== null ? (item.priceCents / 100).toFixed(2) : "" });
+    } catch (nextError) {
+      setGalleryListError(nextError instanceof Error ? nextError.message : "Unable to load gallery item.");
+    } finally {
+      setLoadingItemId(null);
+    }
+  };
+
+  const updateItems = (nextItems: GallerySummary[]) => {
+    setItems(nextItems.sort((left, right) => Number(right.isPublished) - Number(left.isPublished) || left.displayOrder - right.displayOrder || left.id - right.id));
     onGalleryChanged();
   };
 
@@ -255,12 +271,10 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
         throw new Error("Choose at least one image before saving this gallery item.");
       }
       const selectedFiles = selectedImages.map((image) => image.file);
-      if (isEditing && editingId !== null) {
-        await galleryApi.update(token, editingId, draft, selectedFiles, editingImageIds);
-      } else {
-        await galleryApi.create(token, draft, selectedFiles);
-      }
-      await refreshAdminItems();
+      const saved = editingItem
+        ? await galleryApi.update(token, editingItem.id, draft, selectedFiles, editingImageIds)
+        : await galleryApi.create(token, draft, selectedFiles);
+      updateItems([...items.filter(item => item.id !== saved.id), saved]);
       resetDraft();
       setGalleryMessage(isEditing ? "Gallery item updated." : "Gallery item created.");
     } catch (nextError) {
@@ -270,15 +284,15 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
     }
   };
 
-  const toggleArchiveGallery = async (item: GalleryItem) => {
+  const toggleArchiveGallery = async (item: GallerySummary) => {
     if (isUpdatingGallery) return;
     setUpdatingGalleryItemId(item.id);
     try {
       setGalleryListError("");
       setGalleryListMessage("");
-      await galleryApi.update(token, item.id, { title: item.title, description: item.description, price: item.priceCents !== null ? (item.priceCents / 100).toFixed(2) : "" }, [], item.images.map((image) => image.id), !item.isPublished);
-      await refreshAdminItems();
-      if (editingId === item.id) {
+      const change = await galleryApi.setPublished(token, item.id, !item.isPublished);
+      updateItems(items.map(current => current.id === item.id ? { ...current, ...change } : current));
+      if (editingItem?.id === item.id) {
         resetDraft();
       }
       setGalleryListMessage(item.isPublished ? "Gallery item archived." : "Gallery item restored.");
@@ -289,13 +303,13 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
     }
   };
 
-  const saveOrder = async (orderedItems: GalleryItem[]) => {
+  const saveOrder = async (orderedItems: GallerySummary[]) => {
     setIsSavingGalleryOrder(true);
     try {
       setGalleryListError("");
       setGalleryListMessage("");
       await galleryApi.reorder(token, orderedItems.map((item) => item.id));
-      await refreshAdminItems(orderedItems.map((item, index) => ({ ...item, displayOrder: (index + 1) * 10 })));
+      updateItems(orderedItems.map((item, index) => ({ ...item, displayOrder: (index + 1) * 10 })));
       setGalleryListMessage("Gallery order saved.");
     } catch (nextError) {
       setItems(items);
@@ -469,13 +483,13 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                         ))}
                       </div>
                     </div>
-                  ) : orderedEditingImages.length ? (
+                  ) : editingItem && orderedEditingImages.length ? (
                     <div className="d-grid gap-2">
                       <p className="text-muted small mb-0">The first image is the cover image across the gallery and order pages.</p>
                       <div className="row row-cols-2 row-cols-sm-4 row-cols-md-6 g-2">
                         {orderedEditingImages.map((image, index) => (
                           <div key={image.id} className="col"><div className="card p-2 d-grid gap-2">
-                            <img className="gallery-cover" src={image.imageUrl} alt={`Selected preview ${index + 1}`} />
+                            <RefreshableImage className="gallery-cover" src={image.imageUrl} renew={async () => (await galleryApi.getItem(editingItem.id, token)).images.find(next => next.id === image.id)?.imageUrl} alt={`Selected preview ${index + 1}`} />
                             <p className="small fw-bold mb-0">Image {index + 1}{index === 0 ? " (Cover)" : ""}</p>
                             <div className="d-flex gap-2">
                               <button className="btn btn-outline-secondary btn-sm flex-fill" type="button" onClick={() => moveEditingImage(image.id, -1)} disabled={index === 0 || isSavingGallery}>Up</button>
@@ -508,7 +522,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                 {!isLoadingItems ? (
                   <div className="d-grid gap-3">
                     <div className="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">
-                      {orderedItems.map((item) => (
+                      {items.map((item) => (
                         <article key={item.id} className="col"><div className="card position-relative h-100 p-3 d-grid gap-3" draggable={!isUpdatingGallery} style={{ cursor: "grab" }} onDragStart={() => setDraggingId(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(item.id)}>
                           <span className="position-absolute top-0 end-0 p-2 text-success fw-bold"><i className="fa-solid fa-grip"></i></span>
                           <div className="d-grid gap-2 pe-4">
@@ -516,7 +530,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                             {item.isSold ? <p className="mb-0 text-danger small fw-bold text-uppercase">Sold</p> : null}
                           </div>
                           <div className="d-flex flex-wrap gap-2 align-self-end align-items-center">
-                            <button className="btn btn-outline-primary btn-sm" type="button" disabled={isUpdatingGallery} onClick={() => { revokeObjectUrls(selectedImages); setEditingId(item.id); setEditingImageIds(item.images.map((image) => image.id)); setDraft({ title: item.title, description: item.description, price: item.priceCents !== null ? (item.priceCents / 100).toFixed(2) : "" }); setSelectedImages([]); }}><i className="fa-solid fa-pencil"></i></button>
+                            <PendingButton className="btn btn-outline-primary btn-sm" type="button" aria-label="Edit gallery item" pending={loadingItemId === item.id} disabled={isUpdatingGallery} onClick={() => void editGalleryItem(item.id)}><i className="fa-solid fa-pencil"></i></PendingButton>
                             <PendingButton className="btn btn-outline-danger btn-sm" type="button" pending={updatingGalleryItemId === item.id} disabled={isUpdatingGallery} onClick={() => void toggleArchiveGallery(item)}>{item.isPublished ? "Archive" : "Restore"}</PendingButton>
                           </div>
                         </div></article>

@@ -4,6 +4,7 @@ import { galleryApi, GalleryItem } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
 import LoadingStatus from "./LoadingStatus";
 import PendingButton from "./PendingButton";
+import RefreshableImage from "./RefreshableImage";
 
 
 type GalleryItemPageProps = {
@@ -26,6 +27,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
 
   const formatCurrency = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
   const activeImage = item?.images[activeImageIndex] ?? null;
+  const renewImage = async (id: number) => (await galleryApi.getItem(itemId)).images.find(image => image.id === id)?.imageUrl;
 
   const isMobile = window.innerWidth < 576;
 
@@ -133,7 +135,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
                   setZoomOrigin("50% 50%");
                 }}
               >
-                <img className="gallery-item-image d-block mw-100 w-auto h-auto" src={activeImage.imageUrl} alt={item.title} style={{ transformOrigin: zoomOrigin }} />
+                <RefreshableImage className="gallery-item-image d-block mw-100 w-auto h-auto" src={activeImage.imageUrl} alt={item.title} renew={() => renewImage(activeImage.id)} style={{ transformOrigin: zoomOrigin }} />
               </div>
             ) : null}
           </div>
@@ -147,7 +149,7 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
           <div className="d-flex flex-wrap gap-2 mt-2">
             {item.images.map((image, index) => (
               <button key={image.id} className={`thumbnail-button ${index === activeImageIndex ? "active" : ""}`} type="button" onClick={() => setActiveImageIndex(index)}>
-                <img className="thumbnail-image" src={image.imageUrl} alt={`${item.title} preview ${index + 1}`} />
+                <RefreshableImage className="thumbnail-image" src={image.imageUrl} loading="lazy" renew={() => renewImage(image.id)} alt={`${item.title} preview ${index + 1}`} />
               </button>
             ))}
           </div>

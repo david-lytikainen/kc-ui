@@ -12,17 +12,18 @@ export type AuthResponse = {
   user: User;
 };
 
-export type GalleryItem = {
+export type GallerySummary = {
   id: number;
   title: string;
   description: string;
   imageUrl: string;
-  sourceImageUrl: string;
-  s3Key: string | null;
   priceCents: number | null;
   isSold: boolean;
   isPublished: boolean;
   displayOrder: number;
+};
+
+export type GalleryItem = GallerySummary & {
   createdAt: string;
   updatedAt: string;
   images: GalleryImage[];
@@ -31,8 +32,6 @@ export type GalleryItem = {
 export type GalleryImage = {
   id: number;
   imageUrl: string;
-  sourceImageUrl: string;
-  s3Key: string | null;
   displayOrder: number;
 };
 
@@ -103,7 +102,6 @@ export type Order = {
   quoteAmountCents: number | null;
   payableAmountCents: number | null;
   appliedReviewDiscountCents: number;
-  galleryImageUrl: string | null;
   shippingName: string | null;
   shippingLine1: string | null;
   shippingLine2: string | null;
@@ -118,7 +116,7 @@ export type Order = {
   updatedAt: string;
   viewerIsAdmin: boolean;
   files: OrderFile[];
-  comments: OrderComment[];
+  purchasedByAnotherBuyer: boolean;
   review: OrderReview | null;
   canLeaveReview: boolean;
   reviewDiscountEligible: boolean;
@@ -223,9 +221,11 @@ export const authApi = {
 };
 
 export const galleryApi = {
-  listPublic: () => request<GalleryItem[]>("/gallery"),
-  getItem: (itemId: number) => request<GalleryItem>(`/gallery/${itemId}`),
-  listAdmin: (token: string) => request<GalleryItem[]>("/admin/gallery", { method: "GET" }, token),
+  listPublic: () => request<GallerySummary[]>("/gallery"),
+  getCover: (itemId: number) => request<GallerySummary>(`/gallery/${itemId}/cover`, { cache: "no-store" }),
+  getItem: (itemId: number, token?: string) => request<GalleryItem>(`${token ? "/admin" : ""}/gallery/${itemId}`, { cache: "no-store" }, token),
+  listAdmin: (token: string) => request<GallerySummary[]>("/admin/gallery", { method: "GET" }, token),
+  setPublished: (token: string, itemId: number, published: boolean) => request<{ isPublished: boolean }>(`/admin/gallery/${itemId}/publication?is_published=${published}`, { method: "PATCH" }, token),
   create: (token: string, payload: GalleryDraft, files: File[] = []) => {
     const formData = new FormData();
     formData.append("title", payload.title);
@@ -234,21 +234,18 @@ export const galleryApi = {
     files.forEach((file) => formData.append("files", file));
     return request<GalleryItem>("/admin/gallery", { method: "POST", body: formData }, token);
   },
-  update: (token: string, itemId: number, payload: GalleryDraft, files: File[] = [], existingImageIds: number[] = [], isPublished?: boolean) => {
+  update: (token: string, itemId: number, payload: GalleryDraft, files: File[] = [], existingImageIds: number[] = []) => {
     const formData = new FormData();
     formData.append("title", payload.title);
     formData.append("description", payload.description);
     formData.append("price_amount", payload.price);
     existingImageIds.forEach((imageId) => formData.append("existing_image_ids", String(imageId)));
-    if (isPublished !== undefined) {
-      formData.append("is_published", String(isPublished));
-    }
     files.forEach((file) => formData.append("files", file));
     return request<GalleryItem>(`/admin/gallery/${itemId}`, { method: "PATCH", body: formData }, token);
   },
   reorder: (token: string, orderedIds: number[]) => request<{ status: string }>("/admin/gallery/reorder", { method: "POST", body: JSON.stringify({ orderedIds }) }, token),
   createCheckout: (itemId: number) => startGalleryCheckout(`/gallery/${itemId}/checkout`),
-  createInquiry: (itemId: number, customerEmail: string, body: string) => request<Order>(`/gallery/${itemId}/inquiries`, { method: "POST", body: JSON.stringify({ customerEmail, body }) }),
+  createInquiry: (itemId: number, customerEmail: string, body: string) => request<Pick<Order, "orderNumber">>(`/gallery/${itemId}/inquiries`, { method: "POST", body: JSON.stringify({ customerEmail, body }) }),
 };
 
 export const categoryApi = {
@@ -257,6 +254,8 @@ export const categoryApi = {
   create: (token: string, name: string) => request<Category>("/admin/commission-categories", { method: "POST", body: JSON.stringify({ name }) }, token),
   update: (token: string, categoryId: number, name: string, isArchived: boolean) => request<Category>(`/admin/commission-categories/${categoryId}`, { method: "PATCH", body: JSON.stringify({ name, isArchived }) }, token),
 };
+
+export const commentPageSize = 30;
 
 export const orderApi = {
   submit: (draft: CommissionDraft) => {
@@ -272,25 +271,31 @@ export const orderApi = {
     formData.append("medium", draft.medium.trim());
     formData.append("size", draft.size);
     draft.files.forEach((file) => formData.append("files", file));
-    return request<Order>("/commissions", { method: "POST", body: formData });
+    return request<Pick<Order, "orderNumber">>("/commissions", { method: "POST", body: formData });
   },
   get: (orderNumber: string, token?: string) => request<Order>(`/orders/${orderNumber}`, { method: "GET" }, token),
+  getImage: (orderNumber: string, fileId: number) => request<OrderFile>(`/orders/${orderNumber}/images/${fileId}`, { cache: "no-store" }),
   addImage: (orderNumber: string, file: File) => {
     const formData = new FormData();
     formData.append("file", file);
     return request<OrderFile>(`/orders/${orderNumber}/images`, { method: "POST", body: formData });
   },
-  listComments: (orderNumber: string) => request<OrderComment[]>(`/orders/${orderNumber}/comments`, { cache: "no-store" }),
+  listComments: (orderNumber: string, beforeId?: number, ids?: number[]) => {
+    const params = new URLSearchParams({ limit: String(ids?.length || commentPageSize + 1) });
+    if (beforeId) params.set("before_id", String(beforeId));
+    ids?.forEach((id) => params.append("ids", String(id)));
+    return request<OrderComment[]>(`/orders/${orderNumber}/comments?${params}`, { cache: "no-store" });
+  },
   createComment: (orderNumber: string, body: string, token?: string) => request<OrderComment>(`/orders/${orderNumber}/comments`, { method: "POST", body: JSON.stringify({ body }) }, token),
   updateComment: (orderNumber: string, commentId: number, body: string, token?: string) => request<OrderComment>(`/orders/${orderNumber}/comments/${commentId}`, { method: "PATCH", body: JSON.stringify({ body }) }, token),
   deleteComment: (orderNumber: string, commentId: number, token?: string) => request<{ status: string }>(`/orders/${orderNumber}/comments/${commentId}`, { method: "DELETE" }, token),
   createCheckout: (orderNumber: string) => request<{ url: string }>(`/orders/${orderNumber}/checkout`, { method: "POST" }),
   createGalleryInquiryCheckout: (orderNumber: string) => startGalleryCheckout(`/gallery-inquiries/${orderNumber}/checkout`),
   confirmCheckout: (orderNumber: string, checkoutSessionId: string) => request<Order>(`/orders/${orderNumber}/confirm-payment`, { method: "POST", body: JSON.stringify({ checkoutSessionId }) }),
-  submitReview: (orderNumber: string, rating: number, body: string) => request<Order>(`/orders/${orderNumber}/review`, { method: "POST", body: JSON.stringify({ rating, body }) }),
+  submitReview: (orderNumber: string, rating: number, body: string) => request<OrderReview>(`/orders/${orderNumber}/review`, { method: "POST", body: JSON.stringify({ rating, body }) }),
   listAdmin: (token: string, page: number, pageSize: number) => request<PaginatedOrders>(`/admin/orders?page=${page}&page_size=${pageSize}`, { method: "GET" }, token),
-  setQuote: (token: string, orderNumber: string, items: { label: string; amount: string }[]) => request<Order>(`/admin/orders/${orderNumber}/quote`, { method: "POST", body: JSON.stringify({ items }) }, token),
-  updateStatus: (token: string, orderNumber: string, status: string, trackingLink?: string) => request<Order>(`/admin/orders/${orderNumber}/status`, { method: "POST", body: JSON.stringify({ status, trackingLink }) }, token),
+  setQuote: (token: string, orderNumber: string, items: { label: string; amount: string }[]) => request<Pick<Order, "status" | "quoteAmountCents" | "payableAmountCents" | "quoteItems" | "updatedAt">>(`/admin/orders/${orderNumber}/quote`, { method: "POST", body: JSON.stringify({ items }) }, token),
+  updateStatus: (token: string, orderNumber: string, status: string, trackingLink?: string) => request<Pick<Order, "status" | "trackingLink" | "updatedAt">>(`/admin/orders/${orderNumber}/status`, { method: "POST", body: JSON.stringify({ status, trackingLink }) }, token),
 };
 
 export const reviewApi = {
