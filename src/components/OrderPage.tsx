@@ -515,7 +515,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
           </div>
           <p className="mb-0 text-break">{submittedReview.body}</p>
           {submittedReview.discountAwarded && submittedReview.discountCode && (
-            <p className="mb-0 small text-success">Your 10% reward code: <strong>{submittedReview.discountCode}</strong>.<br></br> Enter it in Stripe Checkout.</p>
+            <p className="mb-0 small text-success">Your 10% reward code: <strong>{submittedReview.discountCode}</strong>.<br></br>Enter it next time you purchase from Kyra's Creations!</p>
           )}
         </article>
         ) : order.canLeaveReview ? (
@@ -552,7 +552,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
 
 
       {!viewerIsAdmin && quoting && <p className="small my-2">Kyra will email you a quote. You can add photos or questions here!</p>}
-      {!viewerIsAdmin && isGalleryInquiry && !purchasedByAnotherBuyer && <p className="small text-muted mb-0">Kyra has been notified. You can wait for a reply or Buy Now at any time!</p>}
+      {!viewerIsAdmin && isGalleryInquiry && !purchasedByAnotherBuyer && <p className="small my-2">Kyra has been notified. You can wait for a reply or Buy Now at any time!</p>}
       {viewerIsAdmin && (quoting || shipping) &&
       <div className={`${shipping ? 'my-3' : ''}`}>
         <button className="btn btn-primary w-100" disabled={saving} onClick={openEditor}>{quoting ? "Quote" : "Mark as Shipped"}</button>
@@ -607,7 +607,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
             </div>
           </summary>
           {(order.quoteItems.length ? order.quoteItems : [{ id: 0, label: order.categoryName, amountCents: order.quoteAmountCents }]).map(item =>
-            <div className="quote-line" key={item.id}><span>{item.label}</span><span>{formatCurrency(item.amountCents)}</span></div>)}
+          <div className="quote-line" key={item.id}><span>{item.label}</span><span>{formatCurrency(item.amountCents)}</span></div>)}
           {order.appliedReviewDiscountCents > 0 && <p>Review discount: -{formatCurrency(order.appliedReviewDiscountCents)}</p>}
         </details>
         {canPay && order.reviewDiscountAvailable && <p className="small text-body-secondary mb-0">Stripe Checkout will apply your 10% review reward if it’s still valid.</p>}
