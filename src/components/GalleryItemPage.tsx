@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { galleryApi, GalleryItem } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
 import LoadingStatus from "./LoadingStatus";
-import PendingButton from "./PendingButton";
 import RefreshableImage from "./RefreshableImage";
 
 
@@ -166,7 +165,12 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
             {item.priceCents !== null ? 
             <div className="d-flex align-items-start">
               <div className="h3">{formatCurrency(item.priceCents)}</div> 
-              <PendingButton className="btn btn-primary btn-sm ms-3" type="button" pending={isStartingCheckout} onClick={() => void handleBuy()}>Buy Now</PendingButton>
+              <button className="btn btn-primary btn-sm ms-3" type="button" onClick={() => void handleBuy()} disabled={isStartingCheckout} aria-busy={isStartingCheckout || undefined}>
+                <span className="position-relative">
+                  <span className={isStartingCheckout ? "opacity-0" : undefined}>Buy Now</span>
+                  {isStartingCheckout && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                </span>
+              </button>
             </div>
             : null}
           </div>
@@ -177,7 +181,12 @@ export default function GalleryItemPage({ itemId, onBackToGallery, onOpenOrder }
               <summary className="fw-bold">Ask a question</summary>
               <input className="form-control mt-3" value={inquiryEmail} onChange={(event) => setInquiryEmail(normalizeEmailInput(event.target.value))} placeholder="Your email" type="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
               <textarea className="form-control mt-1" style={{ resize: "none" }} value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Question" rows={2} />                  
-              <PendingButton className="btn btn-primary w-100 mt-1" type="button" pending={isSendingInquiry} onClick={() => void handleInquiry()}>Send question</PendingButton>
+              <button className="btn btn-primary w-100 mt-1" type="button" onClick={() => void handleInquiry()} disabled={isSendingInquiry} aria-busy={isSendingInquiry || undefined}>
+                <span className="position-relative">
+                  <span className={isSendingInquiry ? "opacity-0" : undefined}>Send question</span>
+                  {isSendingInquiry && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                </span>
+              </button>
             </details>
           ) : null}
         </div>

@@ -3,7 +3,6 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { galleryApi, GallerySummary } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
 import LoadingStatus from "./LoadingStatus";
-import PendingButton from "./PendingButton";
 import RefreshableImage from "./RefreshableImage";
 
 
@@ -203,7 +202,12 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
                   <div className="d-flex justify-content-between gap-2 align-items-center">
                     <div className="d-flex gap-1 align-items-center">
                       <button className="btn btn-outline-primary btn-sm me-1 px-2" type="button" disabled={isSendingInquiry} onClick={() => openInquiry(item.id, item.title)}><i className="fa-solid fa-message" aria-hidden="true" /></button>
-                      <PendingButton className="btn btn-primary btn-sm px-3" type="button" pending={checkoutItemId === item.id} disabled={checkoutItemId !== null} onClick={() => void handleBuy(item.id)}>Buy Now</PendingButton>
+                      <button className="btn btn-primary btn-sm px-3" type="button" onClick={() => void handleBuy(item.id)} disabled={checkoutItemId !== null} aria-busy={checkoutItemId === item.id || undefined}>
+                        <span className="position-relative">
+                          <span className={checkoutItemId === item.id ? "opacity-0" : undefined}>Buy Now</span>
+                          {checkoutItemId === item.id && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                        </span>
+                      </button>
                     </div>
                   </div>
                   ) : 
@@ -241,7 +245,12 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
           <textarea className="form-control" required value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} placeholder="Question" rows={3} />
           {inquiryError ? <p className="text-danger small mb-0" role="alert">{inquiryError}</p> : null}
           <div className="d-flex gap-2 flex-wrap">
-            <PendingButton className="btn btn-primary w-100" type="submit" pending={isSendingInquiry}>Send question</PendingButton>
+            <button className="btn btn-primary w-100" type="submit" disabled={isSendingInquiry} aria-busy={isSendingInquiry || undefined}>
+              <span className="position-relative">
+                <span className={isSendingInquiry ? "opacity-0" : undefined}>Send question</span>
+                {isSendingInquiry && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+              </span>
+            </button>
           </div>
         </form>
       </dialog>

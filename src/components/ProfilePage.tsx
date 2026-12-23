@@ -1,7 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { AdminReview, Category, categoryApi, GalleryDraft, galleryApi, GalleryItem, GallerySummary, orderApi, OrderSummary, reviewApi, User } from "../api";
 import LoadingStatus from "./LoadingStatus";
-import PendingButton from "./PendingButton";
 import RefreshableImage from "./RefreshableImage";
 
 type ProfilePageProps = {
@@ -501,7 +500,12 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                     </div>
                   ) : null}
                   <div className="d-flex justify-content-center">
-                    <PendingButton className={`btn btn-primary ${isEditing ? "w-50" : "w-100"}`} type="submit" pending={isSavingGallery} disabled={!canSaveGallery} aria-label={isEditing ? "Save gallery item" : undefined}>{isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</PendingButton>
+                    <button className={`btn btn-primary ${isEditing ? "w-50" : "w-100"}`} type="submit" aria-label={isEditing ? "Save gallery item" : undefined} disabled={!canSaveGallery || isSavingGallery} aria-busy={isSavingGallery || undefined}>
+                      <span className="position-relative">
+                        <span className={isSavingGallery ? "opacity-0" : undefined}>{isEditing ? <i className="fa-solid fa-check"></i> : "Create item"}</span>
+                        {isSavingGallery && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                      </span>
+                    </button>
                     {isEditing ? <button className="btn btn-danger w-50" type="button" disabled={isSavingGallery} onClick={resetDraft}><i className="fa-solid fa-xmark"></i></button> : null}
                   </div>
                 </form>
@@ -530,8 +534,18 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                             {item.isSold ? <p className="mb-0 text-danger small fw-bold text-uppercase">Sold</p> : null}
                           </div>
                           <div className="d-flex flex-wrap gap-2 align-self-end align-items-center">
-                            <PendingButton className="btn btn-outline-primary btn-sm" type="button" aria-label="Edit gallery item" pending={loadingItemId === item.id} disabled={isUpdatingGallery} onClick={() => void editGalleryItem(item.id)}><i className="fa-solid fa-pencil"></i></PendingButton>
-                            <PendingButton className="btn btn-outline-danger btn-sm" type="button" pending={updatingGalleryItemId === item.id} disabled={isUpdatingGallery} onClick={() => void toggleArchiveGallery(item)}>{item.isPublished ? "Archive" : "Restore"}</PendingButton>
+                            <button className="btn btn-outline-primary btn-sm" type="button" aria-label="Edit gallery item" onClick={() => void editGalleryItem(item.id)} disabled={isUpdatingGallery || loadingItemId === item.id} aria-busy={loadingItemId === item.id || undefined}>
+                              <span className="position-relative">
+                                <span className={loadingItemId === item.id ? "opacity-0" : undefined}><i className="fa-solid fa-pencil"></i></span>
+                                {loadingItemId === item.id && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                              </span>
+                            </button>
+                            <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => void toggleArchiveGallery(item)} disabled={isUpdatingGallery || updatingGalleryItemId === item.id} aria-busy={updatingGalleryItemId === item.id || undefined}>
+                              <span className="position-relative">
+                                <span className={updatingGalleryItemId === item.id ? "opacity-0" : undefined}>{item.isPublished ? "Archive" : "Restore"}</span>
+                                {updatingGalleryItemId === item.id && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                              </span>
+                            </button>
                           </div>
                         </div></article>
                       ))}
@@ -551,7 +565,12 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                 <form onSubmit={handleCategorySubmit} className="d-grid gap-3">
                   <div className="input-group">
                     <input className="form-control" required value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Enter new service name" />
-                    <PendingButton className="btn btn-primary" type="submit" pending={isSavingCategory} disabled={!canSaveCategory} aria-label={editingCategoryId !== null ? "Save service" : undefined}>{editingCategoryId !== null ? <i className="fa-solid fa-check"></i> : "Create"}</PendingButton>
+                    <button className="btn btn-primary" type="submit" aria-label={editingCategoryId !== null ? "Save service" : undefined} disabled={!canSaveCategory || isSavingCategory} aria-busy={isSavingCategory || undefined}>
+                      <span className="position-relative">
+                        <span className={isSavingCategory ? "opacity-0" : undefined}>{editingCategoryId !== null ? <i className="fa-solid fa-check"></i> : "Create"}</span>
+                        {isSavingCategory && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                      </span>
+                    </button>
                     {editingCategoryId !== null ? <button className="btn btn-danger" type="button" disabled={isSavingCategory} onClick={() => { setEditingCategoryId(null); setCategoryName(""); }}><i className="fa-solid fa-xmark"></i></button> : null}
                   </div>
                 </form>
@@ -561,7 +580,12 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                       <p className="fw-bold mb-0">{category.name}</p>
                       <div className="d-flex flex-wrap gap-2">
                         <button className="btn btn-outline-primary btn-sm" type="button" disabled={isUpdatingCategory} onClick={() => { setEditingCategoryId(category.id); setCategoryName(category.name); }}><i className="fa-solid fa-pencil"></i></button>
-                        <PendingButton className="btn btn-outline-danger btn-sm" type="button" pending={updatingCategoryId === category.id} disabled={isUpdatingCategory} onClick={() => void toggleArchiveCategory(category)}>{category.isArchived ? "Restore" : "Archive"}</PendingButton>
+                        <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => void toggleArchiveCategory(category)} disabled={isUpdatingCategory || updatingCategoryId === category.id} aria-busy={updatingCategoryId === category.id || undefined}>
+                          <span className="position-relative">
+                            <span className={updatingCategoryId === category.id ? "opacity-0" : undefined}>{category.isArchived ? "Restore" : "Archive"}</span>
+                            {updatingCategoryId === category.id && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
+                          </span>
+                        </button>
                       </div>
                     </div></div>
                   ))}
