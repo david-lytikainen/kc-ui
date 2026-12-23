@@ -163,7 +163,6 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
           if (!onOpenFullGallery || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           onOpenFullGallery();
-          window.scrollTo(0, 0);
         }}>View full Gallery</a>
       </div>
       }
