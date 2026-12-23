@@ -370,7 +370,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
 
 
 
-      {!viewerIsAdmin && quoting && <p className="small text-muted mb-0">Kyra will email you a quote. You can add photos or questions here!</p>}
+      {!viewerIsAdmin && quoting && <p className="small my-2">Kyra will email you a quote. You can add photos or questions here!</p>}
       {!viewerIsAdmin && isGalleryInquiry && !purchasedByAnotherBuyer && <p className="small text-muted mb-0">Kyra has been notified. You can wait for a reply or Buy Now at any time!</p>}
       {viewerIsAdmin && (quoting || shipping) &&
       <div className={`${shipping ? 'my-3' : ''}`}>
@@ -419,7 +419,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
             <div className="quote-line" key={item.id}><span>{item.label}</span><span>{formatCurrency(item.amountCents)}</span></div>)}
           {order.appliedReviewDiscountCents > 0 && <p>Review discount: -{formatCurrency(order.appliedReviewDiscountCents)}</p>}
         </details>
-        {canPay && <p className="small text-body-secondary mb-0">{order.reviewDiscountAvailable ? "Your unused 10% review reward will be applied automatically in Stripe Checkout." : ""}</p>}
+        {canPay && order.reviewDiscountAvailable && <p className="small text-body-secondary mb-0">Stripe Checkout will apply your 10% review reward if it’s still valid.</p>}
       </div>}
 
 
