@@ -393,7 +393,7 @@ a {
 
 .image-viewer-dialog::backdrop { background: rgba(0, 0, 0, 0.94); }
 
-.image-viewer-dialog img { object-position: center 30%; }
+.image-viewer-dialog img { object-position: center center; }
 
 .image-viewer-close {
   position: absolute;
