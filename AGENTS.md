@@ -13,4 +13,5 @@
 - make all date, pickers first have you pick the year, then have you pick the month, then have you pick the day (there is one in sas-ui)
 - New apps should follow the same stack and coding style as the existing DAVID and KC apps.
 - always put the className as the first directive in every tag
-- never use aria-* things unless necessary functionally
+- aria-* directives should NEVER be used unless absolutely necessary
+- Prefer inline functionality instead of abstracted components 

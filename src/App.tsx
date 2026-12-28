@@ -1,4 +1,4 @@
-import { MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MouseEvent, useEffect, useLayoutEffect, useState } from "react";
 import { authApi, User } from "./api";
 import AuthPanel from "./components/AuthPanel";
 import CommissionRequestForm from "./components/CommissionRequestForm";
@@ -55,14 +55,17 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState("");
   const [galleryRefreshToken, setGalleryRefreshToken] = useState(0);
-  const resetGalleryScroll = useRef(false);
 
   useLayoutEffect(() => {
-    if (!resetGalleryScroll.current) return;
-    resetGalleryScroll.current = false;
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
+
+  useLayoutEffect(() => {
     // "instant" bypasses Bootstrap's smooth scrolling and predates its TypeScript DOM type.
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-  }, [view, galleryItemId]);
+  }, [view, galleryItemId, orderNumber]);
 
   useEffect(() => {
     const storedToken = localStorage.getItem("token");
@@ -121,7 +124,6 @@ export default function App() {
     setView("privacy");
     setOrderNumber("");
     setGalleryItemId(null);
-    window.scrollTo(0, 0);
   };
 
   const showProfile = (section?: "all-orders") => {
@@ -134,7 +136,6 @@ export default function App() {
   const showFullGallery = () => {
     if (view === "gallery") return;
     window.history.pushState({}, "", "/gallery");
-    resetGalleryScroll.current = true;
     setView("gallery");
     setOrderNumber("");
     setGalleryItemId(null);
@@ -143,7 +144,6 @@ export default function App() {
   const openGalleryItem = (itemId: number) => {
     if (view === "gallery_item" && galleryItemId === itemId) return;
     window.history.pushState({}, "", `/gallery/${itemId}`);
-    resetGalleryScroll.current = true;
     setGalleryItemId(itemId);
     setOrderNumber("");
     setView("gallery_item");
@@ -205,10 +205,7 @@ export default function App() {
         {view === "login" || (view === "profile" && (!user || !token)) ? <AuthPanel onAuthed={handleAuthed} /> : null}
         {view === "profile" && user && token ? <ProfilePage token={token} user={user} onGalleryChanged={() => setGalleryRefreshToken((current) => current + 1)} onOpenOrder={openOrder} onLogout={handleLogout} /> : null}
         {view === "order" && orderNumber ? <OrderPage key={orderNumber} orderNumber={orderNumber} token={token} onBackToAdmin={() => showProfile("all-orders")} /> : null}
-        {view === "privacy" ? <PrivacyPolicy contactEmail={contactEmail} onHomeClick={() => {
-          showHome();
-          window.scrollTo(0, 0);
-        }} /> : null}
+        {view === "privacy" ? <PrivacyPolicy contactEmail={contactEmail} onHomeClick={showHome} /> : null}
       </main>
 
 
