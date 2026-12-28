@@ -1,7 +1,6 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { commentPageSize, Order, orderApi, OrderComment, OrderFile } from "../api";
 import LoadingStatus from "./LoadingStatus";
-import RefreshableImage from "./RefreshableImage";
 
 type OrderPageProps = {
   orderNumber: string;
@@ -50,6 +49,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const imageDialog = useRef<HTMLDialogElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const [selectedImage, setSelectedImage] = useState<OrderFile | null>(null);
+  const [renewedUrls, setRenewedUrls] = useState<Record<string, string>>({});
   const [addedImages, setAddedImages] = useState<OrderFile[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [imageFeedback, setImageFeedback] = useState<{ text: string; isError: boolean } | null>(null);
@@ -439,7 +439,12 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
   const canAddQuoteItem = Boolean(lastQuoteItem?.label.trim() && lastQuoteItem?.amount.trim());
   const canPay = !viewerIsAdmin && !purchasedByAnotherBuyer && (stage === "Payment" || isGalleryInquiry) && !!order.quoteAmountCents;
   const soldBadge = purchasedByAnotherBuyer && <small className="badge border text-danger fs-6 text-wrap">Purchased by another buyer</small>;
-  const renewImage = async (id: number) => (await orderApi.getImage(orderNumber, id)).fileUrl;
+  async function renewImage({ id, fileUrl }: OrderFile) {
+    if (renewedUrls[fileUrl]) return;
+    const image = await orderApi.getImage(orderNumber, id).catch(() => undefined);
+    if (image?.fileUrl) setRenewedUrls(current => ({ ...current, [fileUrl]: image.fileUrl }));
+  }
+
   const submittedReview = order.review;
   const shippingAddress = [order.shippingName, order.shippingLine1, order.shippingLine2, order.shippingCity,
     [order.shippingState, order.shippingPostalCode].filter(Boolean).join(" "), order.shippingCountry].filter(Boolean).join(", ");
@@ -628,6 +633,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
       }
       
 
+
       <details className="card mt-3">
         <summary className="p-3 fw-bold">
           Images
@@ -638,7 +644,7 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
           <div className="d-flex gap-2 overflow-auto" aria-label="Order images">
             {orderImages.map(file => 
             <button className="order-image-thumbnail p-0 flex-shrink-0 border rounded bg-white overflow-hidden" key={file.id} type="button" onClick={() => openImage(file)} aria-label={`View ${file.fileName}`}>
-              <RefreshableImage className="d-block w-100 h-100 object-fit-cover" src={file.fileUrl} alt={file.fileName} loading="lazy" renew={() => renewImage(file.id)} />
+              <img className="d-block w-100 h-100 object-fit-cover" src={renewedUrls[file.fileUrl] ?? file.fileUrl} alt={file.fileName} loading="lazy" onError={() => renewImage(file)} />
             </button>)
             }
             {(order.orderKind !== "gallery_inquiry" && order.orderKind !== "gallery") &&
@@ -653,13 +659,13 @@ export default function OrderPage({ orderNumber, token, onBackToAdmin }: OrderPa
           <input className="d-none" ref={imageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleImageUpload} />
         </div>
       </details>
-      <dialog ref={imageDialog} className="image-viewer-dialog" aria-label={selectedImage?.fileName ?? "Order image"} onClick={event => { if (event.target === event.currentTarget) imageDialog.current?.close(); }}>
+      <dialog className="image-viewer-dialog position-fixed w-100 m-0 border-0 text-white" ref={imageDialog} aria-label={selectedImage?.fileName ?? "Order image"} onClick={event => { if (event.target === event.currentTarget) imageDialog.current?.close(); }}>
         <button type="button" className="image-viewer-close" aria-label="Close" title="Close" onClick={() => imageDialog.current?.close()}><i className="fa-solid fa-xmark" aria-hidden="true" /></button>
         {selectedImage && orderImages.length > 1 && <>
           <button type="button" className="image-viewer-arrow image-viewer-previous" aria-label="Previous" title="Previous" onClick={() => moveImage(-1)}><i className="fa-solid fa-chevron-left" aria-hidden="true" /></button>
           <button type="button" className="image-viewer-arrow image-viewer-next" aria-label="Next" title="Next" onClick={() => moveImage(1)}><i className="fa-solid fa-chevron-right" aria-hidden="true" /></button>
         </>}
-        {selectedImage && <RefreshableImage src={selectedImage.fileUrl} alt={selectedImage.fileName} renew={() => renewImage(selectedImage.id)} />}
+        {selectedImage && <img className="d-block w-100 h-100 object-fit-contain" src={renewedUrls[selectedImage.fileUrl] ?? selectedImage.fileUrl} alt={selectedImage.fileName} onError={() => renewImage(selectedImage)} />}
       </dialog>
 
 
