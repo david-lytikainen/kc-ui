@@ -68,6 +68,8 @@ body {
   background: #fff;
 }
 
+footer { overflow-anchor: none; }
+
 .site-navbar {
   background: var(--bg-navbar);
   border-bottom: 1px solid var(--line);

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { galleryApi, GallerySummary } from "../api";
 import { normalizeEmailInput } from "../inputFormatting";
@@ -125,6 +125,13 @@ export default function GalleryPreview({ mode = "preview", refreshToken = 0, onO
       isActive = false;
     };
   }, [refreshToken]);
+
+  // The full grid replaces a short loading screen after the route scroll reset.
+  useLayoutEffect(() => {
+    if (mode === "full" && !isLoading) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    }
+  }, [mode, isLoading]);
 
   useEffect(() => {
     if (mode === "full") {
