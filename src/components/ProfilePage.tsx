@@ -81,7 +81,6 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   const [draft, setDraft] = useState<GalleryDraft>(emptyDraft);
   const [editingItem, setEditingItem] = useState<GalleryItem | null>(null);
   const [loadingItemId, setLoadingItemId] = useState<number | null>(null);
-  const [draggingId, setDraggingId] = useState<number | null>(null);
   const [editingImageIds, setEditingImageIds] = useState<number[]>([]);
   const [selectedImages, setSelectedImages] = useState<SelectedGalleryImage[]>([]);
   const [isSavingGallery, setIsSavingGallery] = useState(false);
@@ -318,22 +317,20 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
     }
   };
 
-  const handleDrop = async (targetId: number) => {
-    if (isUpdatingGallery || draggingId === null || draggingId === targetId) {
+  const moveGalleryItem = async (itemId: number, direction: -1 | 1) => {
+    if (isUpdatingGallery) {
+      return;
+    }
+
+    const fromIndex = items.findIndex((item) => item.id === itemId);
+    const toIndex = fromIndex + direction;
+    if (fromIndex === -1 || toIndex < 0 || toIndex >= items.length || items[fromIndex].isPublished !== items[toIndex].isPublished) {
       return;
     }
 
     const nextItems = [...items];
-    const fromIndex = nextItems.findIndex((item) => item.id === draggingId);
-    const toIndex = nextItems.findIndex((item) => item.id === targetId);
-    if (fromIndex === -1 || toIndex === -1) {
-      return;
-    }
-
-    const [movedItem] = nextItems.splice(fromIndex, 1);
-    nextItems.splice(toIndex, 0, movedItem);
+    [nextItems[fromIndex], nextItems[toIndex]] = [nextItems[toIndex], nextItems[fromIndex]];
     setItems(nextItems);
-    setDraggingId(null);
     await saveOrder(nextItems);
   };
 
@@ -526,14 +523,13 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                 {!isLoadingItems ? (
                   <div className="d-grid gap-3">
                     <div className="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">
-                      {items.map((item) => (
-                        <article key={item.id} className="col"><div className="card position-relative h-100 p-3 d-grid gap-3" draggable={!isUpdatingGallery} style={{ cursor: "grab" }} onDragStart={() => setDraggingId(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(item.id)}>
-                          <span className="position-absolute top-0 end-0 p-2 text-success fw-bold"><i className="fa-solid fa-grip"></i></span>
-                          <div className="d-grid gap-2 pe-4">
-                            <p className="mb-0 fw-bold">{item.title}</p>
-                            {item.isSold ? <p className="mb-0 text-danger small fw-bold text-uppercase">Sold</p> : null}
+                      {items.map((item, index) => (
+                        <article key={item.id} className="col"><div className="card h-100 p-3 d-grid gap-3">
+                          <div className="d-flex justify-content-between align-items-start gap-2">
+                            <div className="d-grid gap-2"><p className="mb-0 fw-bold">{item.title}</p>{item.isSold ? <p className="mb-0 text-danger small fw-bold text-uppercase">Sold</p> : null}</div>
+                            <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => void moveGalleryItem(item.id, -1)} disabled={isUpdatingGallery || index === 0 || items[index - 1].isPublished !== item.isPublished}><i className="fa-solid fa-arrow-up me-1"></i>Up</button>
                           </div>
-                          <div className="d-flex flex-wrap gap-2 align-self-end align-items-center">
+                          <div className="d-flex flex-wrap gap-2 align-items-center">
                             <button className="btn btn-outline-primary btn-sm" type="button" aria-label="Edit gallery item" onClick={() => void editGalleryItem(item.id)} disabled={isUpdatingGallery || loadingItemId === item.id} aria-busy={loadingItemId === item.id || undefined}>
                               <span className="position-relative">
                                 <span className={loadingItemId === item.id ? "opacity-0" : undefined}><i className="fa-solid fa-pencil"></i></span>
@@ -546,6 +542,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                                 {updatingGalleryItemId === item.id && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
                               </span>
                             </button>
+                            <button className="btn btn-outline-secondary btn-sm ms-auto" type="button" onClick={() => void moveGalleryItem(item.id, 1)} disabled={isUpdatingGallery || index === items.length - 1 || items[index + 1].isPublished !== item.isPublished}><i className="fa-solid fa-arrow-down me-1"></i>Down</button>
                           </div>
                         </div></article>
                       ))}
