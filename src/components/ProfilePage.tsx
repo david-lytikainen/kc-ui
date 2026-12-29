@@ -81,6 +81,8 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
   const [draft, setDraft] = useState<GalleryDraft>(emptyDraft);
   const [editingItem, setEditingItem] = useState<GalleryItem | null>(null);
   const [loadingItemId, setLoadingItemId] = useState<number | null>(null);
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [isDesktopGallery, setIsDesktopGallery] = useState(false);
   const [editingImageIds, setEditingImageIds] = useState<number[]>([]);
   const [selectedImages, setSelectedImages] = useState<SelectedGalleryImage[]>([]);
   const [isSavingGallery, setIsSavingGallery] = useState(false);
@@ -127,6 +129,14 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
       revokeObjectUrls(selectedImages);
     };
   }, [selectedImages]);
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 992px)");
+    const updateDesktopGallery = () => setIsDesktopGallery(desktopQuery.matches);
+    updateDesktopGallery();
+    desktopQuery.addEventListener("change", updateDesktopGallery);
+    return () => desktopQuery.removeEventListener("change", updateDesktopGallery);
+  }, []);
 
   useEffect(() => {
     if (user.role !== "admin") {
@@ -334,6 +344,25 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
     await saveOrder(nextItems);
   };
 
+  const handleDrop = async (targetId: number) => {
+    if (isUpdatingGallery || draggingId === null || draggingId === targetId) {
+      return;
+    }
+
+    const nextItems = [...items];
+    const fromIndex = nextItems.findIndex((item) => item.id === draggingId);
+    const toIndex = nextItems.findIndex((item) => item.id === targetId);
+    if (fromIndex === -1 || toIndex === -1 || nextItems[fromIndex].isPublished !== nextItems[toIndex].isPublished) {
+      return;
+    }
+
+    const [movedItem] = nextItems.splice(fromIndex, 1);
+    nextItems.splice(toIndex, 0, movedItem);
+    setItems(nextItems);
+    setDraggingId(null);
+    await saveOrder(nextItems);
+  };
+
   const handleCategorySubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isUpdatingCategory) return;
@@ -524,10 +553,11 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                   <div className="d-grid gap-3">
                     <div className="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3">
                       {items.map((item, index) => (
-                        <article key={item.id} className="col"><div className="card h-100 p-3 d-grid gap-3">
+                        <article key={item.id} className="col"><div className="card position-relative h-100 p-3 d-grid gap-3" draggable={isDesktopGallery && !isUpdatingGallery} style={isDesktopGallery ? { cursor: "grab" } : undefined} onDragStart={() => setDraggingId(item.id)} onDragEnd={() => setDraggingId(null)} onDragOver={(event) => event.preventDefault()} onDrop={() => void handleDrop(item.id)}>
+                          <span className="position-absolute top-0 end-0 p-2 text-success fw-bold d-none d-lg-inline"><i className="fa-solid fa-grip"></i></span>
                           <div className="d-flex justify-content-between align-items-start gap-2">
                             <div className="d-grid gap-2"><p className="mb-0 fw-bold">{item.title}</p>{item.isSold ? <p className="mb-0 text-danger small fw-bold text-uppercase">Sold</p> : null}</div>
-                            <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => void moveGalleryItem(item.id, -1)} disabled={isUpdatingGallery || index === 0 || items[index - 1].isPublished !== item.isPublished}><i className="fa-solid fa-arrow-up me-1"></i>Up</button>
+                            <button className="btn btn-outline-secondary btn-sm d-lg-none" type="button" onClick={() => void moveGalleryItem(item.id, -1)} disabled={isUpdatingGallery || index === 0 || items[index - 1].isPublished !== item.isPublished}><i className="fa-solid fa-arrow-up me-1"></i>Up</button>
                           </div>
                           <div className="d-flex flex-wrap gap-2 align-items-center">
                             <button className="btn btn-outline-primary btn-sm" type="button" aria-label="Edit gallery item" onClick={() => void editGalleryItem(item.id)} disabled={isUpdatingGallery || loadingItemId === item.id} aria-busy={loadingItemId === item.id || undefined}>
@@ -542,7 +572,7 @@ export default function ProfilePage({ token, user, onGalleryChanged, onOpenOrder
                                 {updatingGalleryItemId === item.id && <span className="position-absolute top-50 start-50 translate-middle d-flex" aria-hidden="true"><span className="spinner-border spinner-border-sm" /></span>}
                               </span>
                             </button>
-                            <button className="btn btn-outline-secondary btn-sm ms-auto" type="button" onClick={() => void moveGalleryItem(item.id, 1)} disabled={isUpdatingGallery || index === items.length - 1 || items[index + 1].isPublished !== item.isPublished}><i className="fa-solid fa-arrow-down me-1"></i>Down</button>
+                            <button className="btn btn-outline-secondary btn-sm ms-auto d-lg-none" type="button" onClick={() => void moveGalleryItem(item.id, 1)} disabled={isUpdatingGallery || index === items.length - 1 || items[index + 1].isPublished !== item.isPublished}><i className="fa-solid fa-arrow-down me-1"></i>Down</button>
                           </div>
                         </div></article>
                       ))}
